@@ -53,6 +53,11 @@ export class Subscriber {
     this.catchUp().catch(this.options.onError);
   }
 
+  /** Events carry no seq, so they are sent at once instead of being ordered with the balls. */
+  onEvent(payload: string): void {
+    this.options.send(payload);
+  }
+
   private async catchUp(): Promise<void> {
     for (;;) {
       let page: Frame[];

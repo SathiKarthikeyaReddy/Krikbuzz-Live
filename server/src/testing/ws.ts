@@ -8,12 +8,15 @@ export interface WsClient {
   closed: Promise<number>;
 }
 
-export async function connect(url: string): Promise<WsClient> {
+/** Connects to the hub. When `types` is given, only messages of those types are collected. */
+export async function connect(url: string, types?: string[]): Promise<WsClient> {
   const ws = new WebSocket(url);
   const messages: Array<Record<string, unknown>> = [];
   const waiters: Array<() => void> = [];
   ws.on('message', (data) => {
-    messages.push(JSON.parse(data.toString()) as Record<string, unknown>);
+    const message = JSON.parse(data.toString()) as Record<string, unknown>;
+    if (types && !types.includes(String(message.type))) return;
+    messages.push(message);
     waiters.forEach((wake) => wake());
   });
   const closed = new Promise<number>((resolve) => ws.on('close', (code) => resolve(code)));

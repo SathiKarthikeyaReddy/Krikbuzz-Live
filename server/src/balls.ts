@@ -1,4 +1,5 @@
 import type { Db } from './db.js';
+import { HttpError } from './errors.js';
 import { toScoreboard, type Scoreboard } from './cricket/scoreboard.js';
 
 export interface Ball {
@@ -160,6 +161,12 @@ export async function getMatch(db: Db, id: string): Promise<Match | null> {
     [id],
   );
   return rows[0] ? toMatch(rows[0]) : null;
+}
+
+export async function requireMatch(db: Db, id: string): Promise<Match> {
+  const match = await getMatch(db, id);
+  if (!match) throw new HttpError(404, 'match_not_found', `Match ${id} does not exist`);
+  return match;
 }
 
 export async function listMatchSummaries(db: Db): Promise<MatchSummary[]> {

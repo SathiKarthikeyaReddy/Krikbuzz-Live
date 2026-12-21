@@ -3,7 +3,8 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 import { getMatch, listBallsAfter, type Ball } from '../balls.js';
 import type { Db } from '../db.js';
-import type { BallBus } from './bus.js';
+import type { LiveBus } from './bus.js';
+import type { LiveEvent } from './events.js';
 import { REPLAY_PAGE_SIZE, Subscriber, type Frame } from './subscriber.js';
 
 const HEARTBEAT_MS = 30_000;
@@ -29,9 +30,10 @@ export class Hub {
 
   constructor(
     private readonly db: Db,
-    bus: BallBus,
+    bus: LiveBus,
   ) {
     bus.subscribe((ball) => this.fanOut(ball));
+    bus.subscribeEvents((event) => this.fanOutEvent(event));
   }
 
   attach(server: Server): void {
@@ -126,5 +128,12 @@ export class Hub {
     if (!room) return;
     const frame = toFrame(ball);
     for (const subscriber of room) subscriber.onLive(frame);
+  }
+
+  private fanOutEvent(event: LiveEvent): void {
+    const room = this.rooms.get(event.matchId);
+    if (!room) return;
+    const payload = JSON.stringify(event);
+    for (const subscriber of room) subscriber.onEvent(payload);
   }
 }

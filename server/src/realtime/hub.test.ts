@@ -8,13 +8,14 @@ beforeAll(async () => {
 });
 afterAll(() => ctx.close());
 
+const connectToBalls = (url: string) => connect(url, ['ball']);
 const seqs = (messages: Array<Record<string, unknown>>) => messages.map((m) => m.seq);
 const url = (matchId: string, since?: number) =>
   `${ctx.wsUrl}/ws?matchId=${matchId}${since === undefined ? '' : `&since=${since}`}`;
 
 describe('WebSocket hub', () => {
   it('sends every new ball as a ball message with an increasing seq', async () => {
-    const client = await connect(url('demo'));
+    const client = await connectToBalls(url('demo'));
     await ctx.engine.deliver('demo', 5);
     await client.waitFor(5);
     expect(client.messages.every((m) => m.type === 'ball')).toBe(true);
@@ -24,7 +25,7 @@ describe('WebSocket hub', () => {
   });
 
   it('replays missed balls in order before live ones when reconnecting with since', async () => {
-    const client = await connect(url('demo', 3));
+    const client = await connectToBalls(url('demo', 3));
     await client.waitFor(2);
     await ctx.engine.deliver('demo', 3);
     await client.waitFor(5);
@@ -33,14 +34,14 @@ describe('WebSocket hub', () => {
   });
 
   it('replays everything when since is omitted', async () => {
-    const client = await connect(url('demo'));
+    const client = await connectToBalls(url('demo'));
     await client.waitFor(8);
     expect(seqs(client.messages)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     client.ws.close();
   });
 
   it('has no gap or duplicate when balls are produced while replaying', async () => {
-    const client = await connect(url('demo', 0));
+    const client = await connectToBalls(url('demo', 0));
     const producing = ctx.engine.deliver('demo', 20);
     await producing;
     await client.waitFor(28);
@@ -49,7 +50,9 @@ describe('WebSocket hub', () => {
   });
 
   it('fans one ball out to many clients, all in the same order', async () => {
-    const clients = await Promise.all(Array.from({ length: 50 }, () => connect(url('demo', 28))));
+    const clients = await Promise.all(
+      Array.from({ length: 50 }, () => connectToBalls(url('demo', 28))),
+    );
     const started = Date.now();
     await ctx.engine.deliver('demo', 3);
     await Promise.all(clients.map((c) => c.waitFor(3)));
@@ -70,7 +73,7 @@ describe('WebSocket hub', () => {
     await ctx.db.query(
       "INSERT INTO matches (id, title, team_a, team_b, overs_per_innings) VALUES ('other','O','A','B',2)",
     );
-    const client = await connect(url('other'));
+    const client = await connectToBalls(url('other'));
     await ctx.engine.deliver('demo', 1);
     await ctx.engine.deliver('other', 1);
     await client.waitFor(1);
