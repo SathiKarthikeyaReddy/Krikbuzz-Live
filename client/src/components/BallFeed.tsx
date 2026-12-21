@@ -16,7 +16,7 @@ function describe(ball: Ball): string {
   return `${ball.runs} ${ball.runs === 1 ? 'run' : 'runs'}`;
 }
 
-export function SummaryCard({ summary }: { summary: InningsSummary }) {
+function SummaryCard({ summary }: { summary: InningsSummary }) {
   return (
     <article className="card summary" aria-label={`Innings ${summary.innings} recap`}>
       <h3>Innings {summary.innings} recap</h3>

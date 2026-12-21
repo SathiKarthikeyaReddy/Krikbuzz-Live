@@ -10,7 +10,7 @@ export interface ChatMessage {
 }
 
 /** Messages returned to a client opening the chat. */
-export const CHAT_HISTORY_LIMIT = 50;
+const CHAT_HISTORY_LIMIT = 50;
 
 interface ChatRow {
   id: string | number;

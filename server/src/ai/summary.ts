@@ -12,7 +12,7 @@ import { isGrounded } from './grounding.js';
 const SUMMARY_TIMEOUT_MS = 10_000;
 const MAX_TEXT_LENGTH = 240;
 /** Innings summaries returned to a client opening the match. */
-export const SUMMARIES_PER_REQUEST = 10;
+const SUMMARIES_PER_REQUEST = 10;
 
 export interface InningsSummary {
   matchId: string;

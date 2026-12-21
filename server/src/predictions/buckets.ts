@@ -1,8 +1,8 @@
 export const BUCKETS = ['0-5', '6-10', '11+'] as const;
 export type Bucket = (typeof BUCKETS)[number];
 
-export const POINTS_EXACT = 10;
-export const POINTS_ADJACENT = 3;
+const POINTS_EXACT = 10;
+const POINTS_ADJACENT = 3;
 
 /** The bucket a total of runs in one over falls into. */
 export function bucketForRuns(runs: number): Bucket {

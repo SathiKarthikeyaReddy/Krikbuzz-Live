@@ -17,7 +17,7 @@ const querySchema = z.object({
   since: z.coerce.number().int().min(0).default(0),
 });
 
-export function toFrame(ball: Ball): Frame {
+function toFrame(ball: Ball): Frame {
   return { seq: ball.seq, payload: JSON.stringify({ type: 'ball', ...ball }) };
 }
 

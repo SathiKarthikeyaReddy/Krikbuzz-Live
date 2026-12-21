@@ -5,7 +5,7 @@ const PREFERENCE_KEY = 'krikbuzz.wicketAlerts';
 /** A wicket older than this is part of a catch-up replay, not news. */
 const FRESH_MS = 30_000;
 
-export const alertsSupported = 'Notification' in window && 'serviceWorker' in navigator;
+const alertsSupported = 'Notification' in window && 'serviceWorker' in navigator;
 
 async function showWicket(ball: Ball): Promise<void> {
   const { scoreboard } = ball;

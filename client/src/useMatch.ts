@@ -4,7 +4,7 @@ import { FEED_SIZE, initialMatchState, matchReducer, type MatchState } from './m
 import type { Match, ServerMessage } from './types';
 import { useMatchSocket, type ConnectionStatus } from './useMatchSocket';
 
-export type LoadState =
+type LoadState =
   { status: 'loading' } | { status: 'ready'; match: Match } | { status: 'error'; message: string };
 
 export interface MatchView {

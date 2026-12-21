@@ -26,7 +26,7 @@ export interface Scoreboard {
 export const EMPTY_SCORE: InningsScore = { runs: 0, wickets: 0, legalBalls: 0 };
 
 export const BALLS_PER_OVER = 6;
-export const MAX_WICKETS = 10;
+const MAX_WICKETS = 10;
 
 export function applyDelivery(score: InningsScore, d: Delivery): InningsScore {
   return {

@@ -1,4 +1,4 @@
-export interface Scoreboard {
+interface Scoreboard {
   innings: number;
   battingTeam: string;
   runs: number;

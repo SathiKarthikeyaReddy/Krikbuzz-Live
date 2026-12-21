@@ -61,7 +61,7 @@ const BALL_COLUMNS = `match_id, seq, innings, batting_team, over, ball_in_over, 
   innings_legal_balls, created_at`;
 
 /** Largest number of balls a single REST call returns. Clients page with since=<last seq>. */
-export const MAX_BALLS_PER_REQUEST = 2000;
+const MAX_BALLS_PER_REQUEST = 2000;
 
 function toBall(row: BallRow): Ball {
   return {

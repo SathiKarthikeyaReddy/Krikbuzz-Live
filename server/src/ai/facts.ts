@@ -7,7 +7,7 @@ import {
   type InningsScore,
 } from '../cricket/scoreboard.js';
 
-export interface BatterFacts {
+interface BatterFacts {
   name: string;
   runs: number;
   balls: number;
@@ -15,7 +15,7 @@ export interface BatterFacts {
   sixes: number;
 }
 
-export interface BowlerFacts {
+interface BowlerFacts {
   name: string;
   wickets: number;
   runsConceded: number;
