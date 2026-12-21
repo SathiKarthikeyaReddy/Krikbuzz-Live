@@ -203,3 +203,19 @@ describe('unknown API routes', () => {
     expect(res.body.error.code).toBe('not_found');
   });
 });
+
+describe('auth throttling', () => {
+  it('answers 429 with Retry-After once a client address uses up its attempts', async () => {
+    const own = await createTestContext();
+    try {
+      const attempt = () =>
+        request(own.baseUrl).post('/api/auth/login').send({ email: fan.email, password: 'x' });
+      for (let i = 0; i < 30; i++) expect((await attempt()).status).toBe(401);
+      const blocked = await attempt();
+      expect(blocked.status).toBe(429);
+      expect(blocked.headers['retry-after']).toEqual(expect.any(String));
+    } finally {
+      await own.close();
+    }
+  });
+});

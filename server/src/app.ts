@@ -27,6 +27,8 @@ export interface AppDeps {
 export function createApp({ config, db, engine, bus, llm, clientDir }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
+  // Render terminates TLS in front of one proxy hop; without this every client shares its address.
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '10kb' }));
 
   app.get('/api/health', (_req, res) => {

@@ -90,8 +90,14 @@ automatically if the leader crashes because the lock dies with its connection. T
 to the shared bus, so balls stored by any instance, including an admin's `simulate` call on a
 follower, are commented on and scored.
 
-Rate limits for chat and Ask are held in memory per instance, so a fan spread across two instances
-can send twice the limit. The model call budgets are also per instance.
+Rate limits for chat, Ask and sign-in, and the model call budgets, are held in memory per instance.
+With two instances a fan can send twice the chat limit, and the model calls can exceed the quota:
+6 background on the leader plus 8 interactive on each instance is 22 a minute against the 15 the
+free tier allows. Size `LLM_INTERACTIVE_PER_MINUTE` per instance (for two instances, 4 keeps the
+total at 14). Sharing the counters through Redis is the fix if a deployment needs exact limits.
+
+Commentary and summaries are produced only by the leader from bus events. Balls stored while no
+instance holds the lock get no commentary line, and nothing backfills them after the next election.
 
 ## How a reconnecting fan gets missed balls
 
@@ -119,7 +125,13 @@ The model is never asked to know cricket. It is given a facts JSON computed from
   starve chat.
 - **Moderation fails closed.** A local blocklist runs first. Anything else goes to the model. If the
   model is down or over budget the message is **not posted** and the API answers 503. A message is
-  never allowed because moderation was unavailable.
+  never allowed because moderation was unavailable. The cost is that the interactive budget
+  (default 8 calls a minute, shared by every fan and Ask) bounds how many non-blocklisted chat
+  messages are accepted; past it chat answers 503 until the window moves. This is a deliberate
+  trade-off for abuse safety on a free quota. Raise `LLM_INTERACTIVE_PER_MINUTE` on a paid key.
+- **Sign-in is throttled.** Signup and login allow 30 attempts a minute per client address, since
+  each runs scrypt. Login hashes a dummy value for unknown emails so timing does not reveal whether
+  an account exists. The app trusts one proxy hop (`trust proxy 1`) to read the client address.
 
 The check catches invented numbers, not every false sentence: a sentence that attaches a real
 number to the wrong player can pass. Facts are kept small and explicit to make that unlikely, and
@@ -134,7 +146,7 @@ this limit is accepted.
 | Advisory lock for leader election                   | Needs nothing beyond the database; works with or without Redis.        | Needs a session-mode connection. Transaction poolers (port 6543) would break it.              |
 | Facts JSON plus number check instead of fine-tuning | Cheap, testable, works with a free model.                              | Does not verify every claim, only numbers.                                                    |
 | Template fallbacks                                  | The feed never waits on the model and never goes blank.                | On the free tier most balls get template lines (see the budget in the README).                |
-| In-memory rate limits                               | No extra service.                                                      | Limits are per instance.                                                                      |
+| In-memory rate limits and model budgets             | No extra service.                                                      | Limits and quotas are per instance (see above).                                               |
 | Client is part of the server deploy                 | One free service, one origin, no CORS.                                 | Static files are served by Node, not a CDN.                                                   |
 | Wicket alerts via Notification API, not Web Push    | No push service or key storage on the free tier.                       | Alerts only fire while the app is open.                                                       |
 | Simulated match                                     | Always live for reviewers, repeatable tests.                           | Not real match data.                                                                          |
