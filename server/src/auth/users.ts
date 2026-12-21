@@ -63,3 +63,15 @@ export async function upsertAdmin(
     [input.email, input.passwordHash],
   );
 }
+
+/** Creates a fan account if the email is free. An existing account is left untouched. */
+export async function ensureFan(
+  db: Db,
+  input: { email: string; name: string; passwordHash: string },
+): Promise<void> {
+  await db.query(
+    `INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3)
+     ON CONFLICT (email) DO NOTHING`,
+    [input.email, input.name, input.passwordHash],
+  );
+}

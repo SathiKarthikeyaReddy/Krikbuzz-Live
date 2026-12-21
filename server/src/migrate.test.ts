@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from './db.js';
-import { runMigrations, seed } from './migrate.js';
+import { DEMO_FANS, runMigrations, seed } from './migrate.js';
 import { createTestDb } from './testing/context.js';
 
 let db: Db;
@@ -28,6 +28,15 @@ describe('migrations and seed', () => {
 
   it('skips the admin when no credentials are configured', async () => {
     await seed(db, {});
-    expect((await db.query('SELECT 1 FROM users')).rows).toHaveLength(0);
+    expect((await db.query("SELECT 1 FROM users WHERE role = 'admin'")).rows).toHaveLength(0);
+  });
+
+  it('seeds the demo fans once, as fans who can log in', async () => {
+    await seed(db, {});
+    await seed(db, {});
+    const fans = await db.query<{ email: string; role: string }>(
+      'SELECT email, role FROM users ORDER BY email',
+    );
+    expect(fans.rows).toEqual(DEMO_FANS.map((f) => ({ email: f.email, role: 'fan' })));
   });
 });

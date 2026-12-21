@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { hashPassword } from './auth/password.js';
-import { upsertAdmin } from './auth/users.js';
+import { ensureFan, upsertAdmin } from './auth/users.js';
 import { loadConfig, type Config } from './config.js';
 import { createPgDb, type Db } from './db.js';
 
@@ -14,6 +14,12 @@ export const DEMO_MATCH = {
   teamB: 'Chennai Chargers',
   oversPerInnings: 5,
 };
+
+/** Public demo accounts for trying the app. They are fans, so they hold no special rights. */
+export const DEMO_FANS = [
+  { email: 'asha@krikbuzz.live', name: 'Asha (demo)', password: 'demo-fan-1' },
+  { email: 'bilal@krikbuzz.live', name: 'Bilal (demo)', password: 'demo-fan-2' },
+];
 
 /** Applies every migrations/*.sql file that has not run yet, in name order. */
 export async function runMigrations(db: Db, dir = MIGRATIONS_DIR): Promise<string[]> {
@@ -36,7 +42,7 @@ export async function runMigrations(db: Db, dir = MIGRATIONS_DIR): Promise<strin
   return ran;
 }
 
-/** Creates the demo match and the admin account. Safe to run on every start. */
+/** Creates the demo match, the demo fans and the admin account. Safe to run on every start. */
 export async function seed(
   db: Db,
   config: Pick<Config, 'adminEmail' | 'adminPassword'>,
@@ -52,6 +58,13 @@ export async function seed(
       DEMO_MATCH.oversPerInnings,
     ],
   );
+  for (const fan of DEMO_FANS) {
+    await ensureFan(db, {
+      email: fan.email,
+      name: fan.name,
+      passwordHash: await hashPassword(fan.password),
+    });
+  }
   if (config.adminEmail && config.adminPassword) {
     await upsertAdmin(db, {
       email: config.adminEmail.toLowerCase(),
