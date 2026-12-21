@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { CommentaryService } from './ai/commentary.js';
 import { SummaryService } from './ai/summary.js';
 import { createApp } from './app.js';
@@ -31,7 +33,18 @@ const summaries = new SummaryService(db, bus, backgroundLlm);
 const scorer = new PredictionScorer(db, bus);
 const simulator = new Simulator(engine, 'demo', config.simIntervalMs);
 
-const server = createServer(createApp({ config, db, engine, bus, llm: interactiveLlm }));
+// The built client sits next to the server in the repo; it is absent while developing with Vite.
+const clientDir = fileURLToPath(new URL('../../client/dist', import.meta.url));
+const server = createServer(
+  createApp({
+    config,
+    db,
+    engine,
+    bus,
+    llm: interactiveLlm,
+    clientDir: existsSync(clientDir) ? clientDir : undefined,
+  }),
+);
 hub.attach(server);
 server.listen(config.port, () => {
   console.log(`Krikbuzz Live listening on port ${config.port}`);

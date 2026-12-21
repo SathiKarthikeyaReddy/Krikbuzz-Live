@@ -11,6 +11,7 @@ import { authRoutes } from './routes/auth.js';
 import { chatRoutes } from './routes/chat.js';
 import { matchRoutes } from './routes/matches.js';
 import { predictionRoutes } from './routes/predictions.js';
+import { serveClient } from './static.js';
 
 export interface AppDeps {
   config: Config;
@@ -19,9 +20,11 @@ export interface AppDeps {
   bus: LiveBus;
   /** Model used for chat moderation and Ask the match. */
   llm: Llm;
+  /** Directory of the built client. When set, the app serves it with a single-page fallback. */
+  clientDir?: string;
 }
 
-export function createApp({ config, db, engine, bus, llm }: AppDeps): Express {
+export function createApp({ config, db, engine, bus, llm, clientDir }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '10kb' }));
@@ -38,6 +41,7 @@ export function createApp({ config, db, engine, bus, llm }: AppDeps): Express {
   app.use('/api', () => {
     throw new HttpError(404, 'not_found', 'No such endpoint');
   });
+  if (clientDir) serveClient(app, clientDir);
   app.use(errorHandler);
   return app;
 }
