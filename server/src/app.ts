@@ -4,16 +4,24 @@ import type { Config } from './config.js';
 import type { Db } from './db.js';
 import type { MatchEngine } from './engine.js';
 import { errorHandler, HttpError } from './errors.js';
+import type { Llm } from './llm/types.js';
+import type { LiveBus } from './realtime/bus.js';
+import { askRoutes } from './routes/ask.js';
 import { authRoutes } from './routes/auth.js';
+import { chatRoutes } from './routes/chat.js';
 import { matchRoutes } from './routes/matches.js';
+import { predictionRoutes } from './routes/predictions.js';
 
 export interface AppDeps {
   config: Config;
   db: Db;
   engine: MatchEngine;
+  bus: LiveBus;
+  /** Model used for chat moderation and Ask the match. */
+  llm: Llm;
 }
 
-export function createApp({ config, db, engine }: AppDeps): Express {
+export function createApp({ config, db, engine, bus, llm }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '10kb' }));
@@ -22,10 +30,11 @@ export function createApp({ config, db, engine }: AppDeps): Express {
     res.json({ status: 'ok' });
   });
   app.use('/api/auth', authRoutes(db, config.jwtSecret));
-  app.use(
-    '/api/matches',
-    matchRoutes(db, engine, [requireAuth(db, config.jwtSecret), requireRole('admin')]),
-  );
+  const auth = requireAuth(db, config.jwtSecret);
+  app.use('/api/matches', matchRoutes(db, engine, [auth, requireRole('admin')]));
+  app.use('/api/matches', predictionRoutes(db, auth));
+  app.use('/api/matches', chatRoutes(db, bus, llm, auth));
+  app.use('/api/matches', askRoutes(db, llm, auth));
   app.use('/api', () => {
     throw new HttpError(404, 'not_found', 'No such endpoint');
   });

@@ -8,7 +8,7 @@ import {
   toScoreboard,
   type InningsScore,
 } from './cricket/scoreboard.js';
-import type { BallBus } from './realtime/bus.js';
+import type { LiveBus } from './realtime/bus.js';
 import { HttpError } from './errors.js';
 
 const LINEUPS = {
@@ -50,7 +50,7 @@ export class MatchEngine {
 
   constructor(
     private readonly db: Db,
-    private readonly bus: BallBus,
+    private readonly bus: LiveBus,
     private readonly rng: Rng = Math.random,
   ) {}
 

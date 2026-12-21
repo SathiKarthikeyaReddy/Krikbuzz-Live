@@ -134,6 +134,7 @@ describe('matches and balls', () => {
   });
 
   it('gives every ball the fields clients need', async () => {
+    await ctx.settle();
     const res = await api().get('/api/matches/demo/balls?since=11');
     expect(res.body.balls[0]).toEqual({
       matchId: 'demo',
@@ -148,7 +149,7 @@ describe('matches and balls', () => {
       wicket: expect.any(Boolean),
       batter: expect.any(String),
       bowler: expect.any(String),
-      commentary: null,
+      commentary: expect.any(String),
       scoreboard: expect.objectContaining({ overs: expect.stringMatching(/^\d+\.[0-5]$/) }),
       createdAt: expect.any(String),
     });
