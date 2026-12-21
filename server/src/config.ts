@@ -12,6 +12,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(0).max(65535).default(3000),
   SIM_INTERVAL_MS: z.coerce.number().int().min(50).default(2000),
   SIMULATOR: z.enum(['on', 'off']).default('on'),
+  REDIS_URL: z.string().optional(),
 });
 
 export interface Config {
@@ -28,6 +29,8 @@ export interface Config {
   port: number;
   simIntervalMs: number;
   simulatorEnabled: boolean;
+  /** Shares the WebSocket fan-out between instances. Unset means a single instance. */
+  redisUrl?: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -49,5 +52,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: e.PORT,
     simIntervalMs: e.SIM_INTERVAL_MS,
     simulatorEnabled: e.SIMULATOR === 'on',
+    redisUrl: e.REDIS_URL || undefined,
   };
 }

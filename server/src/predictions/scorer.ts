@@ -32,12 +32,13 @@ const PENDING_FINISHED_OVERS = `
 /** Scores predictions after each ball and pushes the new leaderboard when any points were awarded. */
 export class PredictionScorer {
   private readonly tasks = new TaskTracker();
+  private readonly unsubscribe: () => void;
 
   constructor(
     private readonly db: Db,
     private readonly bus: LiveBus,
   ) {
-    bus.subscribe((ball) =>
+    this.unsubscribe = bus.subscribe((ball) =>
       this.tasks.run('Prediction scoring', async () => {
         await this.score(ball.matchId);
       }),
@@ -46,6 +47,12 @@ export class PredictionScorer {
 
   idle(): Promise<void> {
     return this.tasks.idle();
+  }
+
+  /** Stops listening for balls and waits for work already started. */
+  async stop(): Promise<void> {
+    this.unsubscribe();
+    await this.tasks.idle();
   }
 
   /**

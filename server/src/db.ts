@@ -7,15 +7,16 @@ export interface Db {
   close(): Promise<void>;
 }
 
-export function createPgDb(connectionString: string): Db {
+/** Connection settings shared by the pool and the leader lock connection. */
+export function pgConnectionOptions(connectionString: string) {
   const host = new URL(connectionString).hostname;
   const isLocal = host === 'localhost' || host === '127.0.0.1';
   // Supabase poolers terminate TLS with a certificate chain Node does not trust by default.
-  const pool = new pg.Pool({
-    connectionString,
-    max: 5,
-    ssl: isLocal ? false : { rejectUnauthorized: false },
-  });
+  return { connectionString, ssl: isLocal ? false : { rejectUnauthorized: false } };
+}
+
+export function createPgDb(connectionString: string): Db {
+  const pool = new pg.Pool({ ...pgConnectionOptions(connectionString), max: 5 });
   pool.on('error', (err) => console.error('Postgres pool error:', err.message));
   return {
     query: async <T>(text: string, params?: unknown[]) => {

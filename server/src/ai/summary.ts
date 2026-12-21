@@ -92,6 +92,7 @@ export async function listSummaries(db: Db, matchId: string): Promise<InningsSum
  */
 export class SummaryService {
   private readonly tasks = new TaskTracker();
+  private readonly unsubscribe: () => void;
   private readonly matches = new Map<string, Match>();
 
   constructor(
@@ -99,11 +100,19 @@ export class SummaryService {
     private readonly bus: LiveBus,
     private readonly llm: Llm,
   ) {
-    bus.subscribe((ball) => this.tasks.run('Innings summary', () => this.onBall(ball)));
+    this.unsubscribe = bus.subscribe((ball) =>
+      this.tasks.run('Innings summary', () => this.onBall(ball)),
+    );
   }
 
   idle(): Promise<void> {
     return this.tasks.idle();
+  }
+
+  /** Stops listening for balls and waits for work already started. */
+  async stop(): Promise<void> {
+    this.unsubscribe();
+    await this.tasks.idle();
   }
 
   private async onBall(ball: Ball): Promise<void> {

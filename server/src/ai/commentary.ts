@@ -58,17 +58,26 @@ function isUsableLine(line: string, ball: Ball): boolean {
  */
 export class CommentaryService {
   private readonly tasks = new TaskTracker();
+  private readonly unsubscribe: () => void;
 
   constructor(
     private readonly db: Db,
     private readonly bus: LiveBus,
     private readonly llm: Llm,
   ) {
-    bus.subscribe((ball) => this.tasks.run('Commentary', () => this.commentOn(ball)));
+    this.unsubscribe = bus.subscribe((ball) =>
+      this.tasks.run('Commentary', () => this.commentOn(ball)),
+    );
   }
 
   idle(): Promise<void> {
     return this.tasks.idle();
+  }
+
+  /** Stops listening for balls and waits for work already started. */
+  async stop(): Promise<void> {
+    this.unsubscribe();
+    await this.tasks.idle();
   }
 
   private async commentOn(ball: Ball): Promise<void> {

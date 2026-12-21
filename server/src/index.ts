@@ -11,7 +11,9 @@ import { runMigrations, seed } from './migrate.js';
 import { GeminiLlm } from './llm/gemini.js';
 import { LimitedLlm } from './llm/limited.js';
 import { PredictionScorer } from './predictions/scorer.js';
+import { Leadership, advisoryLockAcquire } from './leader.js';
 import { LocalBus } from './realtime/bus.js';
+import { RedisBus } from './realtime/redisBus.js';
 import { Hub } from './realtime/hub.js';
 import { Simulator } from './simulator.js';
 
@@ -20,7 +22,7 @@ const db = createPgDb(config.databaseUrl);
 await runMigrations(db);
 await seed(db, config);
 
-const bus = new LocalBus();
+const bus = config.redisUrl ? await RedisBus.connect(config.redisUrl) : new LocalBus();
 const engine = new MatchEngine(db, bus);
 const hub = new Hub(db, bus);
 
@@ -28,10 +30,28 @@ const hub = new Hub(db, bus);
 const gemini = new GeminiLlm(config.geminiApiKey, config.geminiModel);
 const backgroundLlm = new LimitedLlm(gemini, config.llmBackgroundPerMinute, 2);
 const interactiveLlm = new LimitedLlm(gemini, config.llmInteractivePerMinute, 4);
-const commentary = new CommentaryService(db, bus, backgroundLlm);
-const summaries = new SummaryService(db, bus, backgroundLlm);
-const scorer = new PredictionScorer(db, bus);
 const simulator = new Simulator(engine, 'demo', config.simIntervalMs);
+
+// Every instance serves fans, but the simulator and the AI and scoring services run on one
+// instance at a time. They listen to the shared bus, so balls from any instance reach them.
+let backgroundServices: Array<{ stop(): Promise<void> }> = [];
+const leadership = new Leadership(
+  advisoryLockAcquire(config.databaseUrl),
+  () => {
+    console.log('This instance is the leader');
+    backgroundServices = [
+      new CommentaryService(db, bus, backgroundLlm),
+      new SummaryService(db, bus, backgroundLlm),
+      new PredictionScorer(db, bus),
+    ];
+    if (config.simulatorEnabled) simulator.start();
+  },
+  async () => {
+    simulator.stop();
+    await Promise.all(backgroundServices.map((service) => service.stop()));
+    backgroundServices = [];
+  },
+);
 
 // The built client sits next to the server in the repo; it is absent while developing with Vite.
 const clientDir = fileURLToPath(new URL('../../client/dist', import.meta.url));
@@ -48,14 +68,13 @@ const server = createServer(
 hub.attach(server);
 server.listen(config.port, () => {
   console.log(`Krikbuzz Live listening on port ${config.port}`);
-  if (config.simulatorEnabled) simulator.start();
+  leadership.start();
 });
 
 async function shutdown(): Promise<void> {
-  simulator.stop();
+  await leadership.stop();
   await hub.close();
   server.close();
-  await Promise.all([commentary.idle(), summaries.idle(), scorer.idle()]);
   await bus.close();
   await db.close();
   process.exit(0);

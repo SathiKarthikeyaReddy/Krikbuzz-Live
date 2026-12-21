@@ -11,6 +11,10 @@ import {
 import type { LiveBus } from './realtime/bus.js';
 import { HttpError } from './errors.js';
 
+const UNIQUE_VIOLATION = '23505';
+/** Attempts before giving up when other instances keep taking the next seq first. */
+const MAX_SEQ_ATTEMPTS = 5;
+
 const LINEUPS = {
   a: [
     'R. Verma',
@@ -43,7 +47,9 @@ const LINEUPS = {
 /**
  * Creates deliveries for a match, one at a time, and publishes each after it is stored.
  * Innings numbers keep increasing forever; odd innings are batted by team A.
- * Calls for the same match are serialised so seq values never collide.
+ * Calls for the same match are serialised within a process. Across instances the database primary
+ * key (match_id, seq) is the arbiter: an insert that loses the race for a seq is recomputed from
+ * the new last ball, so every seq is assigned exactly once and without gaps.
  */
 export class MatchEngine {
   private readonly tails = new Map<string, Promise<unknown>>();
@@ -59,7 +65,7 @@ export class MatchEngine {
       const match = await getMatch(this.db, matchId);
       if (!match) throw new HttpError(404, 'match_not_found', `Match ${matchId} does not exist`);
       const balls: Ball[] = [];
-      for (let i = 0; i < count; i++) balls.push(await this.deliverOne(match));
+      for (let i = 0; i < count; i++) balls.push(await this.deliverWithRetry(match));
       return balls;
     });
     this.tails.set(
@@ -67,6 +73,17 @@ export class MatchEngine {
       run.catch(() => undefined),
     );
     return run;
+  }
+
+  private async deliverWithRetry(match: Match): Promise<Ball> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.deliverOne(match);
+      } catch (err) {
+        const lostRace = (err as { code?: string }).code === UNIQUE_VIOLATION;
+        if (!lostRace || attempt === MAX_SEQ_ATTEMPTS) throw err;
+      }
+    }
   }
 
   private async deliverOne(match: Match): Promise<Ball> {

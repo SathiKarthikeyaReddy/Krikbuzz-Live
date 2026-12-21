@@ -90,6 +90,16 @@ describe('MatchEngine', () => {
     expect(seqs).toEqual(Array.from({ length: 15 }, (_, i) => i + 1));
   });
 
+  it('assigns every seq once when two instances deliver to the same match at the same time', async () => {
+    const first = new MatchEngine(db, new LocalBus(), seededRng(21));
+    const second = new MatchEngine(db, new LocalBus(), seededRng(22));
+    const [a, b] = await Promise.all([first.deliver('demo', 3), second.deliver('demo', 3)]);
+    const seqs = [...a, ...b].map((ball) => ball.seq).sort((x, y) => x - y);
+    expect(seqs).toEqual(Array.from({ length: 6 }, (_, i) => i + 1));
+    const stored = await listBallsAfter(db, 'demo', 0);
+    expect(stored.map((ball) => ball.seq)).toEqual(seqs);
+  });
+
   it('rejects an unknown match', async () => {
     const engine = new MatchEngine(db, new LocalBus());
     await expect(engine.deliver('nope')).rejects.toMatchObject({ status: 404 });
