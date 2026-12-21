@@ -19,8 +19,15 @@ export class RedisBus implements LiveBus {
     private readonly subscriber: Redis,
   ) {
     subscriber.on('message', (channel: string, message: string) => {
-      if (channel === BALLS_CHANNEL) void this.local.publish(JSON.parse(message) as Ball);
-      else void this.local.publishEvent(JSON.parse(message) as LiveEvent);
+      let payload: unknown;
+      try {
+        payload = JSON.parse(message);
+      } catch {
+        console.error(`Ignoring malformed message on ${channel}`);
+        return;
+      }
+      if (channel === BALLS_CHANNEL) void this.local.publish(payload as Ball);
+      else void this.local.publishEvent(payload as LiveEvent);
     });
   }
 

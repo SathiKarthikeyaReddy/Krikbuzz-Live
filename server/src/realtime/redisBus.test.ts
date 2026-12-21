@@ -5,6 +5,7 @@ import { seed } from '../migrate.js';
 import { createTestDb, seededRng } from '../testing/context.js';
 import { MiniRedis } from '../testing/miniRedis.js';
 import { connect } from '../testing/ws.js';
+import { Redis } from 'ioredis';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Hub } from './hub.js';
@@ -48,6 +49,21 @@ describe('RedisBus', () => {
     await bus.publishEvent({ type: 'commentary', matchId: 'demo', seq: 1, text: 'x' });
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(seen).toEqual([]);
+    await bus.close();
+  });
+});
+
+describe('RedisBus malformed input', () => {
+  it('ignores a payload that is not JSON and keeps delivering', async () => {
+    const bus = await RedisBus.connect(url);
+    const seen: LiveEvent[] = [];
+    bus.subscribeEvents((event) => seen.push(event));
+    const raw = new Redis(url);
+    await raw.publish('krikbuzz:events', 'not json');
+    await bus.publishEvent({ type: 'commentary', matchId: 'demo', seq: 1, text: 'x' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(seen.map((e) => (e as { seq: number }).seq)).toEqual([1]);
+    raw.disconnect();
     await bus.close();
   });
 });
