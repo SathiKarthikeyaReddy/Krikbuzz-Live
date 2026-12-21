@@ -16,8 +16,11 @@ import { Tabs } from './Tabs';
 
 const errorBody = (code: string, message: string) => ({ error: { code, message } });
 
-function stubFetch(response: Response) {
-  const fetchMock = vi.fn(async () => response);
+/** Answers every request with `response`, except the list of the fan's earlier predictions. */
+function stubFetch(response: Response, earlier: unknown[] = []) {
+  const fetchMock = vi.fn(async (url: string) =>
+    url.endsWith('/predictions/mine') ? jsonResponse(200, { predictions: earlier }) : response,
+  );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
 }
@@ -111,9 +114,18 @@ describe('PredictionPanel', () => {
     await userEvent.click(submit);
 
     expect(await screen.findByText(/Locked in: 6-10 runs/)).toBeInTheDocument();
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls.at(-1) as unknown as [string, RequestInit];
     expect(url).toBe('/api/matches/demo/predictions');
     expect(JSON.parse(init.body as string)).toEqual({ innings: 1, over: 2, bucket: '6-10' });
+  });
+
+  it('keeps an earlier pick locked after a refresh', async () => {
+    stubFetch(jsonResponse(201, { prediction: {} }), [
+      { innings: 1, over: 2, bucket: '11+', points: null },
+    ]);
+    renderWithApp(<PredictionPanel match={MATCH} latest={latest} />, FAN);
+    expect(await screen.findByText(/Locked in: 11\+ runs/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
   it('shows the server message when the over is already predicted', async () => {

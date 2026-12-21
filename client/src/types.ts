@@ -36,6 +36,14 @@ export interface Match {
   scoreboard: Scoreboard | null;
 }
 
+export interface MyPrediction {
+  innings: number;
+  over: number;
+  bucket: Bucket;
+  /** Null until the over has finished and been scored. */
+  points: number | null;
+}
+
 export interface User {
   id: string;
   email: string;

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { describeError } from '../errors';
@@ -19,6 +19,26 @@ export function PredictionPanel({ match, latest }: Props) {
   const [choice, setChoice] = useState<Bucket | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  const token = session?.token;
+
+  // Picks made earlier (before a refresh or on another device) stay locked. If this fails the
+  // server still refuses a second pick for the same over, so the panel just starts empty.
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    api
+      .myPredictions(match.id, token)
+      .then((mine) => {
+        if (cancelled) return;
+        const earlier = Object.fromEntries(mine.map((p) => [`${p.innings}.${p.over}`, p.bucket]));
+        setLocked((current) => ({ ...earlier, ...current }));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [match.id, token]);
 
   const sameInnings = latest !== undefined && latest.innings === open.innings;
   const ballsLeft = ballsLeftInOver(latest);

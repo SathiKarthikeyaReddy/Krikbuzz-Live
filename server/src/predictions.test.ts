@@ -86,6 +86,30 @@ describe('POST /api/matches/:id/predictions', () => {
   });
 });
 
+describe('GET /api/matches/:id/predictions/mine', () => {
+  const mine = (fan: TestFan | null, matchId = 'demo') => {
+    const req = request(ctx.baseUrl).get(`/api/matches/${matchId}/predictions/mine`);
+    return fan ? req.set(fan.auth) : req;
+  };
+
+  it('needs a token', async () => {
+    expect((await mine(null)).status).toBe(401);
+  });
+
+  it('404s for an unknown match', async () => {
+    expect((await mine(fans[0]!, 'nope')).status).toBe(404);
+  });
+
+  it("lists only the caller's predictions, oldest over first, unscored ones with null points", async () => {
+    expect((await mine(fans[0]!)).body).toEqual({
+      predictions: [{ innings: 1, over: 0, bucket: '0-5', points: null }],
+    });
+    expect((await mine(fans[3]!)).body).toEqual({
+      predictions: [{ innings: 1, over: 1, bucket: '6-10', points: null }],
+    });
+  });
+});
+
 describe('scoring and the leaderboard', () => {
   it('scores 10, 3 or 0 after the over, updates the leaderboard and pushes it over WebSocket', async () => {
     const client = await connect(`${ctx.wsUrl}/ws?matchId=demo&since=999`, ['leaderboard']);
@@ -120,6 +144,13 @@ describe('scoring and the leaderboard', () => {
       [...board.map((e) => e.points)].sort((a, b) => b - a),
     );
     expect(board[0]!.rank).toBe(1);
+
+    const own = (
+      await request(ctx.baseUrl).get('/api/matches/demo/predictions/mine').set(fans[0]!.auth)
+    ).body.predictions;
+    expect(own).toEqual([
+      { innings: 1, over: 0, bucket: '0-5', points: scorePrediction('0-5', overRuns) },
+    ]);
 
     await client.waitFor(1);
     expect(client.messages[0]).toMatchObject({ type: 'leaderboard', matchId: 'demo' });

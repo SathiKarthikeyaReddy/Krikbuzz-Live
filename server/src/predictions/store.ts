@@ -50,3 +50,23 @@ export async function insertPrediction(
   );
   return existing.rows.length > 0 ? 'duplicate' : 'locked';
 }
+
+export interface MyPrediction extends OverRef {
+  bucket: Bucket;
+  /** Null until the over has finished and been scored. */
+  points: number | null;
+}
+
+/** All of a fan's predictions for a match, oldest over first. */
+export async function listPredictionsByUser(
+  db: Db,
+  matchId: string,
+  userId: string,
+): Promise<MyPrediction[]> {
+  const { rows } = await db.query<MyPrediction>(
+    `SELECT innings, over, bucket, points FROM predictions
+      WHERE match_id = $1 AND user_id = $2 ORDER BY innings, over`,
+    [matchId, userId],
+  );
+  return rows;
+}

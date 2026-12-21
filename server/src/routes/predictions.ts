@@ -5,7 +5,7 @@ import type { Db } from '../db.js';
 import { HttpError, parseInput } from '../errors.js';
 import { BUCKETS } from '../predictions/buckets.js';
 import { getLeaderboard } from '../predictions/leaderboard.js';
-import { insertPrediction, nextOpenOver } from '../predictions/store.js';
+import { insertPrediction, listPredictionsByUser, nextOpenOver } from '../predictions/store.js';
 
 const predictionSchema = z.object({
   innings: z.number().int().min(1),
@@ -35,6 +35,11 @@ export function predictionRoutes(db: Db, auth: RequestHandler): Router {
     if (result === 'locked')
       throw new HttpError(409, 'over_locked', 'That over has already started');
     res.status(201).json({ prediction: input });
+  });
+
+  router.get('/:id/predictions/mine', auth, async (req, res) => {
+    const match = await requireMatch(db, String(req.params.id));
+    res.json({ predictions: await listPredictionsByUser(db, match.id, req.user!.id) });
   });
 
   router.get('/:id/leaderboard', async (req, res) => {

@@ -5,6 +5,7 @@ import type {
   InningsSummary,
   LeaderboardEntry,
   Match,
+  MyPrediction,
   User,
 } from './types';
 
@@ -85,6 +86,10 @@ export const api = {
     input: { innings: number; over: number; bucket: Bucket },
   ) =>
     request<unknown>(`${matchPath(matchId)}/predictions`, { method: 'POST', body: input, token }),
+  myPredictions: (matchId: string, token: string) =>
+    request<{ predictions: MyPrediction[] }>(`${matchPath(matchId)}/predictions/mine`, {
+      token,
+    }).then((r) => r.predictions),
   sendChat: (matchId: string, token: string, text: string) =>
     request<unknown>(`${matchPath(matchId)}/chat`, { method: 'POST', body: { text }, token }),
   ask: (matchId: string, token: string, question: string) =>
