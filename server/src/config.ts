@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
+  GEMINI_API_KEY: z.string().min(1),
+  GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash-lite'),
+  LLM_BACKGROUND_PER_MINUTE: z.coerce.number().int().min(0).default(6),
+  LLM_INTERACTIVE_PER_MINUTE: z.coerce.number().int().min(0).default(8),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   ADMIN_EMAIL: z.email().optional(),
   ADMIN_PASSWORD: z.string().min(8).optional(),
@@ -12,6 +16,12 @@ const schema = z.object({
 
 export interface Config {
   databaseUrl: string;
+  geminiApiKey: string;
+  geminiModel: string;
+  /** Model calls per minute for commentary and summaries. */
+  llmBackgroundPerMinute: number;
+  /** Model calls per minute for chat moderation and Ask the match. */
+  llmInteractivePerMinute: number;
   jwtSecret: string;
   adminEmail?: string;
   adminPassword?: string;
@@ -29,6 +39,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const e = parsed.data;
   return {
     databaseUrl: e.DATABASE_URL,
+    geminiApiKey: e.GEMINI_API_KEY,
+    geminiModel: e.GEMINI_MODEL,
+    llmBackgroundPerMinute: e.LLM_BACKGROUND_PER_MINUTE,
+    llmInteractivePerMinute: e.LLM_INTERACTIVE_PER_MINUTE,
     jwtSecret: e.JWT_SECRET,
     adminEmail: e.ADMIN_EMAIL,
     adminPassword: e.ADMIN_PASSWORD,
