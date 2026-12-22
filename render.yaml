@@ -20,6 +20,9 @@ services:
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      # Render adds one proxy hop. Keep 1 here; use 0 if clients ever reach the app directly.
+      - key: TRUST_PROXY
+        value: 1
       # Optional: only needed to run a second instance. Leave empty on the free plan.
       - key: REDIS_URL
         sync: false

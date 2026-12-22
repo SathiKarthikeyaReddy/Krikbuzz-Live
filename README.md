@@ -29,21 +29,22 @@ For one process that serves everything, as in production: `npm run build && npm 
 
 `.env` is git-ignored. Never commit it.
 
-| Variable                     | Required | Meaning                                                                                                                      |
-| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | yes      | Postgres URL. On Supabase use the **session pooler** (port 5432); the leader lock needs a session-mode connection.           |
-| `GROQ_API_KEY`               | yes      | Key from <https://console.groq.com/keys>.                                                                                    |
-| `JWT_SECRET`                 | yes      | At least 16 random characters, signs login tokens (`openssl rand -hex 32`).                                                  |
-| `ADMIN_EMAIL`                | no       | Together with `ADMIN_PASSWORD`, creates or resets the admin account on every start. Without both there is no admin.          |
-| `ADMIN_PASSWORD`             | no       | At least 8 characters. Choose your own; nothing in the repository is an admin password.                                      |
-| `GROQ_MODEL`                 | no       | Chat moderation and Ask the match. Default `llama-3.3-70b-versatile`.                                                        |
-| `GROQ_COMMENTARY_MODEL`      | no       | Commentary and summaries. Default `llama-3.1-8b-instant`.                                                                    |
-| `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 24.                                                             |
-| `LLM_INTERACTIVE_PER_MINUTE` | no       | Model calls per minute for chat moderation and Ask the match. Default 10.                                                    |
-| `PORT`                       | no       | Default 3000.                                                                                                                |
-| `SIM_INTERVAL_MS`            | no       | Milliseconds between simulated balls. Default 3000.                                                                          |
-| `SIMULATOR`                  | no       | `off` stops the demo simulator.                                                                                              |
-| `REDIS_URL`                  | no       | Shares the WebSocket fan-out between instances. Empty means one instance and an in-process bus (see [Scaling](#scaling-g1)). |
+| Variable                     | Required | Meaning                                                                                                                                       |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | yes      | Postgres URL. On Supabase use the **session pooler** (port 5432); the leader lock needs a session-mode connection.                            |
+| `GROQ_API_KEY`               | yes      | Key from <https://console.groq.com/keys>.                                                                                                     |
+| `JWT_SECRET`                 | yes      | At least 16 random characters, signs login tokens (`openssl rand -hex 32`).                                                                   |
+| `ADMIN_EMAIL`                | no       | Together with `ADMIN_PASSWORD`, creates or resets the admin account on every start. Without both there is no admin.                           |
+| `ADMIN_PASSWORD`             | no       | At least 8 characters. Choose your own; nothing in the repository is an admin password.                                                       |
+| `GROQ_MODEL`                 | no       | Chat moderation and Ask the match. Default `llama-3.3-70b-versatile`.                                                                         |
+| `GROQ_COMMENTARY_MODEL`      | no       | Commentary and summaries. Default `llama-3.1-8b-instant`.                                                                                     |
+| `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 24.                                                                              |
+| `LLM_INTERACTIVE_PER_MINUTE` | no       | Model calls per minute for chat moderation and Ask the match. Default 10.                                                                     |
+| `PORT`                       | no       | Default 3000.                                                                                                                                 |
+| `SIM_INTERVAL_MS`            | no       | Milliseconds between simulated balls. Default 3000.                                                                                           |
+| `SIMULATOR`                  | no       | `off` stops the demo simulator.                                                                                                               |
+| `TRUST_PROXY`                | no       | Proxies in front of the app whose `X-Forwarded-For` entries are trusted for per-address limits. Default 1 (Render). 0 for direct connections. |
+| `REDIS_URL`                  | no       | Shares the WebSocket fan-out between instances. Empty means one instance and an in-process bus (see [Scaling](#scaling-g1)).                  |
 
 ### Test logins
 

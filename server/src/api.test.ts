@@ -218,4 +218,50 @@ describe('auth throttling', () => {
       await own.close();
     }
   });
+
+  const attempt = (baseUrl: string, path: string, forwardedFor?: string) => {
+    const req = request(baseUrl).post(path);
+    return (forwardedFor ? req.set('X-Forwarded-For', forwardedFor) : req).send({
+      email: fan.email,
+      password: 'x',
+    });
+  };
+
+  it('with one trusted proxy, ignores forged leading X-Forwarded-For entries', async () => {
+    const own = await createTestContext(1, { trustProxy: 1 });
+    try {
+      for (let i = 0; i < 30; i++)
+        expect((await attempt(own.baseUrl, '/api/auth/login', `10.0.0.${i}, 9.9.9.9`)).status).toBe(
+          401,
+        );
+      expect((await attempt(own.baseUrl, '/api/auth/login', '10.0.1.1, 9.9.9.9')).status).toBe(429);
+      // A different address added by the proxy is a different client.
+      expect((await attempt(own.baseUrl, '/api/auth/login', '10.0.1.1, 8.8.8.8')).status).toBe(401);
+    } finally {
+      await own.close();
+    }
+  });
+
+  it('with no trusted proxy, ignores X-Forwarded-For altogether', async () => {
+    const own = await createTestContext(1, { trustProxy: 0 });
+    try {
+      for (let i = 0; i < 30; i++)
+        expect((await attempt(own.baseUrl, '/api/auth/login', `10.0.0.${i}`)).status).toBe(401);
+      expect((await attempt(own.baseUrl, '/api/auth/login', '8.8.8.8')).status).toBe(429);
+    } finally {
+      await own.close();
+    }
+  });
+
+  it('counts signup and login attempts separately', async () => {
+    const own = await createTestContext();
+    try {
+      for (let i = 0; i < 30; i++)
+        expect((await attempt(own.baseUrl, '/api/auth/signup')).status).toBe(400);
+      expect((await attempt(own.baseUrl, '/api/auth/signup')).status).toBe(429);
+      expect((await attempt(own.baseUrl, '/api/auth/login')).status).toBe(401);
+    } finally {
+      await own.close();
+    }
+  });
 });

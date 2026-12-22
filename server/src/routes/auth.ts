@@ -24,7 +24,7 @@ const AUTH_WINDOW_MS = 60_000;
 /** Hashed for unknown emails so a login takes about as long whether or not the account exists. */
 const DUMMY_HASH = `${'00'.repeat(16)}:${'00'.repeat(64)}`;
 
-/** Every attempt runs scrypt, so each client address gets a small budget. */
+/** Every attempt runs scrypt, so each client address gets a small budget per endpoint. */
 function limitByIp(): RequestHandler {
   const limiter = new SlidingWindowLimiter(AUTH_LIMIT, AUTH_WINDOW_MS);
   return (req, res, next) => {
@@ -39,9 +39,7 @@ function limitByIp(): RequestHandler {
 
 export function authRoutes(db: Db, jwtSecret: string): Router {
   const router = Router();
-  router.use(limitByIp());
-
-  router.post('/signup', async (req, res) => {
+  router.post('/signup', limitByIp(), async (req, res) => {
     const input = parseInput(signupSchema, req.body);
     // Role is never read from the request: signup always creates a fan.
     const user = await createUser(db, {
@@ -57,7 +55,7 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
     res.status(201).json({ token: signToken(user.id, jwtSecret), user });
   });
 
-  router.post('/login', async (req, res) => {
+  router.post('/login', limitByIp(), async (req, res) => {
     const input = parseInput(loginSchema, req.body);
     const found = await findUserWithHash(db, input.email);
     const valid = await verifyPassword(input.password, found?.passwordHash ?? DUMMY_HASH);

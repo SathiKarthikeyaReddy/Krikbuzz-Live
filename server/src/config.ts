@@ -14,6 +14,7 @@ const schema = z.object({
   SIM_INTERVAL_MS: z.coerce.number().int().min(50).default(3000),
   SIMULATOR: z.enum(['on', 'off']).default('on'),
   REDIS_URL: z.string().optional(),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
 });
 
 export interface Config {
@@ -35,6 +36,8 @@ export interface Config {
   simulatorEnabled: boolean;
   /** Shares the WebSocket fan-out between instances. Unset means a single instance. */
   redisUrl?: string;
+  /** Proxies in front of the app whose X-Forwarded-For entries are trusted. 0 means none. */
+  trustProxy: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -58,5 +61,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     simIntervalMs: e.SIM_INTERVAL_MS,
     simulatorEnabled: e.SIMULATOR === 'on',
     redisUrl: e.REDIS_URL || undefined,
+    trustProxy: e.TRUST_PROXY,
   };
 }

@@ -16,6 +16,12 @@ describe('loadConfig defaults', () => {
     expect(config.llmInteractivePerMinute).toBe(10);
   });
 
+  it('trusts one proxy hop by default and accepts 0', () => {
+    expect(loadConfig(env).trustProxy).toBe(1);
+    expect(loadConfig({ ...env, TRUST_PROXY: '0' }).trustProxy).toBe(0);
+    expect(() => loadConfig({ ...env, TRUST_PROXY: '-1' })).toThrow('TRUST_PROXY');
+  });
+
   it('gives every simulated ball a model line within the default budget', async () => {
     const { simIntervalMs, llmBackgroundPerMinute } = loadConfig(env);
     let now = 0;

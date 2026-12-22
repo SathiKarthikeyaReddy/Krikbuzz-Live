@@ -60,7 +60,10 @@ export interface TestContext {
   close(): Promise<void>;
 }
 
-export async function createTestContext(rngSeed = 1): Promise<TestContext> {
+export async function createTestContext(
+  rngSeed = 1,
+  overrides: Partial<Config> = {},
+): Promise<TestContext> {
   const db = await createTestDb();
   const config: Config = {
     databaseUrl: 'unused',
@@ -75,6 +78,8 @@ export async function createTestContext(rngSeed = 1): Promise<TestContext> {
     port: 0,
     simIntervalMs: 1000,
     simulatorEnabled: false,
+    trustProxy: 1,
+    ...overrides,
   };
   await seed(db, config);
   const bus = new LocalBus();
