@@ -1,0 +1,36 @@
+# Render Blueprint: one free web service serves the API, the WebSocket and the built client.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Render adds one proxy hop. Keep 1 here; use 0 if clients ever reach the app directly.
+      - key: TRUST_PROXY
+        value: 1
+      # Optional: only needed to run a second instance. Leave empty on the free plan.
+      - key: REDIS_URL
+        sync: false
+      # Optional: Web Push wicket alerts with the app closed. Set all three or none
+      # (`npx web-push generate-vapid-keys`; the subject is a mailto: or https URL).
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
