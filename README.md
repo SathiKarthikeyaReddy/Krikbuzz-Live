@@ -38,10 +38,10 @@ For one process that serves everything, as in production: `npm run build && npm 
 | `ADMIN_PASSWORD`             | no       | At least 8 characters. Choose your own; nothing in the repository is an admin password.                                      |
 | `GROQ_MODEL`                 | no       | Chat moderation and Ask the match. Default `llama-3.3-70b-versatile`.                                                        |
 | `GROQ_COMMENTARY_MODEL`      | no       | Commentary and summaries. Default `llama-3.1-8b-instant`.                                                                    |
-| `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 15.                                                             |
-| `LLM_INTERACTIVE_PER_MINUTE` | no       | Model calls per minute for chat moderation and Ask the match. Default 8.                                                     |
+| `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 24.                                                             |
+| `LLM_INTERACTIVE_PER_MINUTE` | no       | Model calls per minute for chat moderation and Ask the match. Default 10.                                                    |
 | `PORT`                       | no       | Default 3000.                                                                                                                |
-| `SIM_INTERVAL_MS`            | no       | Milliseconds between simulated balls. Default 2000.                                                                          |
+| `SIM_INTERVAL_MS`            | no       | Milliseconds between simulated balls. Default 3000.                                                                          |
 | `SIMULATOR`                  | no       | `off` stops the demo simulator.                                                                                              |
 | `REDIS_URL`                  | no       | Shares the WebSocket fan-out between instances. Empty means one instance and an in-process bus (see [Scaling](#scaling-g1)). |
 
@@ -120,15 +120,15 @@ All errors are `{ "error": { "code", "message" } }`.
 
 ### Commentary budget
 
-The demo plays one ball every 2 seconds, which is 30 balls a minute. Groq's free tier limits each
+The demo plays one ball every 3 seconds, which is 20 balls a minute. Groq's free tier limits each
 model separately (documented figures: 30 requests a minute for both default models, with token caps
 of about 6,000 a minute for `llama-3.1-8b-instant` and 12,000 for `llama-3.3-70b-versatile`, plus
-daily caps). Commentary runs on the small model with `LLM_BACKGROUND_PER_MINUTE=15`, so about one
-ball in two gets a model-written line. Chat moderation and Ask run on the larger model with
-`LLM_INTERACTIVE_PER_MINUTE=10`, which stays under the token cap. Every other ball gets a template
-line built from the same stored facts, so the feed is never blank and never waits for the model. A
-429 from Groq is retried after its `Retry-After` delay when that is 3 seconds or less. Raising the
-budgets or `SIM_INTERVAL_MS` shifts that ratio. These limits come from Groq's documentation. They
+daily caps). Commentary runs on the small model with `LLM_BACKGROUND_PER_MINUTE=24`, which covers
+every ball and leaves 4 calls a minute for innings summaries. Chat moderation and Ask run on the larger model with
+`LLM_INTERACTIVE_PER_MINUTE=10`, which stays under the token cap. A ball whose model line fails or is over budget gets a
+template line built from the same stored facts, so the feed is never blank and never waits for the model. A
+429 from Groq is retried after its `Retry-After` delay when that is 3 seconds or less. Lowering `SIM_INTERVAL_MS`
+below 2500 outruns the budget and some balls get template lines. These limits come from Groq's documentation. They
 were not measured against the live API, because the development sandbox cannot reach it.
 
 Model output is never trusted: see [ARCHITECTURE.md](ARCHITECTURE.md#how-the-ai-is-stopped-from-inventing-stats).

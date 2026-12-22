@@ -142,7 +142,7 @@ this limit is accepted.
 
 | Decision                                            | Why                                                                    | Cost                                                                                          |
 | --------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Store, then publish                                 | A fan can always recover from Postgres; no ball exists only in memory. | One database write per ball sits on the path to fans (about one per 2 seconds).               |
+| Store, then publish                                 | A fan can always recover from Postgres; no ball exists only in memory. | One database write per ball sits on the path to fans (about one per 3 seconds).               |
 | Redis pub/sub, not streams                          | Free tiers support it, and replay already comes from Postgres.         | A lost message triggers a catch-up query. Fine for gaps, not a delivery guarantee on its own. |
 | Advisory lock for leader election                   | Needs nothing beyond the database; works with or without Redis.        | Needs a session-mode connection. Transaction poolers (port 6543) would break it.              |
 | Facts JSON plus number check instead of fine-tuning | Cheap, testable, works with a free model.                              | Does not verify every claim, only numbers.                                                    |
@@ -178,9 +178,9 @@ are estimates from the design, not measurements; only the 50-fan test has been r
    socket with more than 1 MB buffered; it reconnects and replays. At scale add a smaller limit and
    send only the latest scoreboard to slow connections.
 5. **Redis fan-out.** Every ball goes to every instance, which is cheap for balls (one message every
-   2 seconds) but chat at 100,000 fans does not fit one channel. Fix: shard channels by match, and
+   3 seconds) but chat at 100,000 fans does not fit one channel. Fix: shard channels by match, and
    rate-limit or sample chat so a room shows a readable stream instead of every message.
-6. **Database writes.** Ball writes are one row per 2 seconds per match, which is not a limit.
+6. **Database writes.** Ball writes are one row per 3 seconds per match, which is not a limit.
    Chat inserts, predictions and scoring are: scoring runs one query per ball and a leaderboard
    push to every fan. Fix: score once per over, cache the leaderboard and push it at most every few
    seconds, and write chat through a queue.
