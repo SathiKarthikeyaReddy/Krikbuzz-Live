@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isPushServiceUrl } from './routes/push.js';
 import { createTestContext, type TestContext } from './testing/context.js';
 
 const vapid = { publicKey: 'test-public-key', privateKey: 'private', subject: 'mailto:a@b.co' };
@@ -37,32 +38,11 @@ describe('push routes with keys configured', () => {
     ]);
   });
 
-  it('accepts the endpoints of the major browser push services', async () => {
-    for (const endpoint of [
-      'https://updates.push.services.mozilla.com/wpush/v2/abc',
-      'https://web.push.apple.com/abc',
-      'https://wns2-par02p.notify.windows.com/w/?token=abc',
-    ]) {
-      expect(
-        (
-          await api()
-            .post('/api/push/subscribe')
-            .send({ ...subscription, endpoint })
-        ).status,
-      ).toBe(201);
-    }
-  });
-
   it('rejects bad input and unknown matches', async () => {
     const bad = [
       { ...subscription, endpoint: 'http://push.test/insecure' },
       { ...subscription, endpoint: 'not a url' },
       { ...subscription, endpoint: 'https://169.254.169.254/latest/meta-data' },
-      { ...subscription, endpoint: 'https://localhost/x' },
-      { ...subscription, endpoint: 'https://fcm.googleapis.com.evil.test/x' },
-      { ...subscription, endpoint: 'https://evil.test/?h=fcm.googleapis.com' },
-      { ...subscription, endpoint: 'https://fcm.googleapis.com:8443/x' },
-      { ...subscription, endpoint: 'https://user:pw@fcm.googleapis.com/x' },
       { endpoint: subscription.endpoint },
       { ...subscription, keys: { p256dh: '', auth: 'a' } },
     ];
@@ -104,5 +84,32 @@ describe('push routes without keys', () => {
     expect((await api.get('/api/push/key')).status).toBe(404);
     expect((await api.post('/api/push/subscribe').send(subscription)).status).toBe(404);
     expect((await api.delete('/api/push/subscribe').send({ endpoint: 'x' })).status).toBe(404);
+  });
+});
+
+describe('isPushServiceUrl', () => {
+  it('accepts the push services of the major browsers', () => {
+    for (const url of [
+      'https://fcm.googleapis.com/fcm/send/abc',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc',
+      'https://web.push.apple.com/abc',
+      'https://wns2-par02p.notify.windows.com/w/?token=abc',
+    ])
+      expect(isPushServiceUrl(url), url).toBe(true);
+  });
+
+  it('rejects internal, look-alike, non-default-port and credentialed addresses', () => {
+    for (const url of [
+      'https://169.254.169.254/latest/meta-data',
+      'https://localhost/x',
+      'https://fcm.googleapis.com.evil.test/x',
+      'https://evilfcm.googleapis.com.test/x',
+      'https://evil.test/?h=fcm.googleapis.com',
+      'https://fcm.googleapis.com:8443/x',
+      'https://user:pw@fcm.googleapis.com/x',
+      'http://fcm.googleapis.com/x',
+      'not a url',
+    ])
+      expect(isPushServiceUrl(url), url).toBe(false);
   });
 });
