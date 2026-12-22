@@ -8,7 +8,7 @@ import { loadConfig } from './config.js';
 import { createPgDb } from './db.js';
 import { MatchEngine } from './engine.js';
 import { runMigrations, seed } from './migrate.js';
-import { GeminiLlm } from './llm/gemini.js';
+import { GroqLlm } from './llm/groq.js';
 import { LimitedLlm } from './llm/limited.js';
 import { PredictionScorer } from './predictions/scorer.js';
 import { Leadership, advisoryLockAcquire } from './leader.js';
@@ -26,10 +26,18 @@ const bus = config.redisUrl ? await RedisBus.connect(config.redisUrl) : new Loca
 const engine = new MatchEngine(db, bus);
 const hub = new Hub(db, bus);
 
-// Two budgets keep the free tier's quota shared fairly: live commentary cannot starve chat and Q&A.
-const gemini = new GeminiLlm(config.geminiApiKey, config.geminiModel);
-const backgroundLlm = new LimitedLlm(gemini, config.llmBackgroundPerMinute, 2);
-const interactiveLlm = new LimitedLlm(gemini, config.llmInteractivePerMinute, 4);
+// Groq's free-tier limits apply per model, so commentary (small model) and chat moderation and Q&A
+// (larger model) each get their own budget and cannot starve one another.
+const backgroundLlm = new LimitedLlm(
+  new GroqLlm(config.groqApiKey, config.groqCommentaryModel),
+  config.llmBackgroundPerMinute,
+  2,
+);
+const interactiveLlm = new LimitedLlm(
+  new GroqLlm(config.groqApiKey, config.groqModel),
+  config.llmInteractivePerMinute,
+  4,
+);
 const simulator = new Simulator(engine, 'demo', config.simIntervalMs);
 
 // Every instance serves fans, but the simulator and the AI and scoring services run on one

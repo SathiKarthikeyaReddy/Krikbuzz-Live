@@ -2,10 +2,11 @@ import { z } from 'zod';
 
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
-  GEMINI_API_KEY: z.string().min(1),
-  GEMINI_MODEL: z.string().min(1).default('gemini-3.1-flash-lite'),
-  LLM_BACKGROUND_PER_MINUTE: z.coerce.number().int().min(0).default(6),
-  LLM_INTERACTIVE_PER_MINUTE: z.coerce.number().int().min(0).default(8),
+  GROQ_API_KEY: z.string().min(1),
+  GROQ_MODEL: z.string().min(1).default('llama-3.3-70b-versatile'),
+  GROQ_COMMENTARY_MODEL: z.string().min(1).default('llama-3.1-8b-instant'),
+  LLM_BACKGROUND_PER_MINUTE: z.coerce.number().int().min(0).default(15),
+  LLM_INTERACTIVE_PER_MINUTE: z.coerce.number().int().min(0).default(10),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
   ADMIN_EMAIL: z.email().optional(),
   ADMIN_PASSWORD: z.string().min(8).optional(),
@@ -17,8 +18,11 @@ const schema = z.object({
 
 export interface Config {
   databaseUrl: string;
-  geminiApiKey: string;
-  geminiModel: string;
+  groqApiKey: string;
+  /** Model for chat moderation and Ask the match. */
+  groqModel: string;
+  /** Smaller, higher-limit model for per-ball commentary and summaries. */
+  groqCommentaryModel: string;
   /** Model calls per minute for commentary and summaries. */
   llmBackgroundPerMinute: number;
   /** Model calls per minute for chat moderation and Ask the match. */
@@ -42,8 +46,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const e = parsed.data;
   return {
     databaseUrl: e.DATABASE_URL,
-    geminiApiKey: e.GEMINI_API_KEY,
-    geminiModel: e.GEMINI_MODEL,
+    groqApiKey: e.GROQ_API_KEY,
+    groqModel: e.GROQ_MODEL,
+    groqCommentaryModel: e.GROQ_COMMENTARY_MODEL,
     llmBackgroundPerMinute: e.LLM_BACKGROUND_PER_MINUTE,
     llmInteractivePerMinute: e.LLM_INTERACTIVE_PER_MINUTE,
     jwtSecret: e.JWT_SECRET,

@@ -64,8 +64,9 @@ export async function createTestContext(rngSeed = 1): Promise<TestContext> {
   const db = await createTestDb();
   const config: Config = {
     databaseUrl: 'unused',
-    geminiApiKey: 'unused',
-    geminiModel: 'unused',
+    groqApiKey: 'unused',
+    groqModel: 'unused',
+    groqCommentaryModel: 'unused',
     llmBackgroundPerMinute: 0,
     llmInteractivePerMinute: 0,
     jwtSecret: 'test-secret-test-secret',

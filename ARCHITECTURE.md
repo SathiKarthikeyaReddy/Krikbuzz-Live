@@ -18,7 +18,7 @@ flowchart LR
   end
   PG[(Postgres / Supabase)]
   R[(Redis pub/sub)]
-  G[Gemini]
+  G[Groq]
 
   F1 <-- REST + WS --> HA
   F2 <-- REST + WS --> HB
@@ -91,10 +91,11 @@ to the shared bus, so balls stored by any instance, including an admin's `simula
 follower, are commented on and scored.
 
 Rate limits for chat, Ask and sign-in, and the model call budgets, are held in memory per instance.
-With two instances a fan can send twice the chat limit, and the model calls can exceed the quota:
-6 background on the leader plus 8 interactive on each instance is 22 a minute against the 15 the
-free tier allows. Size `LLM_INTERACTIVE_PER_MINUTE` per instance (for two instances, 4 keeps the
-total at 14). Sharing the counters through Redis is the fix if a deployment needs exact limits.
+With two instances a fan can send twice the chat limit, and the interactive model calls double:
+10 on each instance is 20 a minute, still under the 30 a minute Groq's free tier allows for the
+larger model, though the token cap (about 12,000 a minute) gets closer. Size
+`LLM_INTERACTIVE_PER_MINUTE` per instance accordingly. Commentary calls run on the leader only, so
+they are not multiplied. Sharing the counters through Redis is the fix if a deployment needs exact limits.
 
 Commentary and summaries are produced only by the leader from bus events. Balls stored while no
 instance holds the lock get no commentary line, and nothing backfills them after the next election.
@@ -126,7 +127,7 @@ The model is never asked to know cricket. It is given a facts JSON computed from
 - **Moderation fails closed.** A local blocklist runs first. Anything else goes to the model. If the
   model is down or over budget the message is **not posted** and the API answers 503. A message is
   never allowed because moderation was unavailable. The cost is that the interactive budget
-  (default 8 calls a minute, shared by every fan and Ask) bounds how many non-blocklisted chat
+  (default 10 calls a minute, shared by every fan and Ask) bounds how many non-blocklisted chat
   messages are accepted; past it chat answers 503 until the window moves. This is a deliberate
   trade-off for abuse safety on a free quota. Raise `LLM_INTERACTIVE_PER_MINUTE` on a paid key.
 - **Sign-in is throttled.** Signup and login allow 30 attempts a minute per client address, since

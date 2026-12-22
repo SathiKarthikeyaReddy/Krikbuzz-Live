@@ -4,14 +4,14 @@ A real-time cricket match centre. Fans follow a ball-by-ball feed over WebSocket
 in the next over, chat, and ask an AI questions that it answers only from the scorecard.
 A demo match (`demo`, five overs an innings) is simulated forever so there is always something live.
 
-- Server: Node 22+, TypeScript, Express 5, `ws`, Postgres (Supabase), Gemini (free tier).
+- Server: Node 22+, TypeScript, Express 5, `ws`, Postgres (Supabase), Groq (free tier).
 - Client: React 19, Vite, installable PWA (see [client/README.md](client/README.md)).
 - One Render web service hosts the API, the WebSocket and the built client on a single origin.
 - How it works, the data model and what breaks at 100,000 fans: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Setup
 
-You need Node 22 or newer, a Postgres database and a Gemini API key. Supabase and Google AI Studio
+You need Node 22 or newer, a Postgres database and a Groq API key. Supabase and Groq
 both have free tiers.
 
 ```bash
@@ -32,12 +32,13 @@ For one process that serves everything, as in production: `npm run build && npm 
 | Variable                     | Required | Meaning                                                                                                                      |
 | ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`               | yes      | Postgres URL. On Supabase use the **session pooler** (port 5432); the leader lock needs a session-mode connection.           |
-| `GEMINI_API_KEY`             | yes      | Key from <https://aistudio.google.com/apikey>.                                                                               |
+| `GROQ_API_KEY`               | yes      | Key from <https://console.groq.com/keys>.                                                                                    |
 | `JWT_SECRET`                 | yes      | At least 16 random characters, signs login tokens (`openssl rand -hex 32`).                                                  |
 | `ADMIN_EMAIL`                | no       | Together with `ADMIN_PASSWORD`, creates or resets the admin account on every start. Without both there is no admin.          |
 | `ADMIN_PASSWORD`             | no       | At least 8 characters. Choose your own; nothing in the repository is an admin password.                                      |
-| `GEMINI_MODEL`               | no       | Default `gemini-3.1-flash-lite`.                                                                                             |
-| `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 6.                                                              |
+| `GROQ_MODEL`                 | no       | Chat moderation and Ask the match. Default `llama-3.3-70b-versatile`.                                                        |
+| `GROQ_COMMENTARY_MODEL`      | no       | Commentary and summaries. Default `llama-3.1-8b-instant`.                                                                    |
+| `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 15.                                                             |
 | `LLM_INTERACTIVE_PER_MINUTE` | no       | Model calls per minute for chat moderation and Ask the match. Default 8.                                                     |
 | `PORT`                       | no       | Default 3000.                                                                                                                |
 | `SIM_INTERVAL_MS`            | no       | Milliseconds between simulated balls. Default 2000.                                                                          |
@@ -119,55 +120,22 @@ All errors are `{ "error": { "code", "message" } }`.
 
 ### Commentary budget
 
-The demo plays one ball every 2 seconds, which is 30 balls a minute. The free Gemini tier allows
-about 15 requests a minute, so commentary gets `LLM_BACKGROUND_PER_MINUTE=6` and chat moderation and
-Ask get `LLM_INTERACTIVE_PER_MINUTE=8`. At that budget about one ball in five gets a model-written
-line. Every other ball gets a template line built from the same stored facts, so the feed is never
-blank and never waits for the model. Raising the budgets or `SIM_INTERVAL_MS` shifts that ratio.
-
-## Deploy (Render free tier)
-
-1. Push the repository to GitHub (public) and in Render choose **New > Blueprint**; it reads `render.yaml`.
-2. Set the variables Render asks for: `DATABASE_URL` (Supabase session pooler), `GEMINI_API_KEY`,
-   `ADMIN_EMAIL`, `ADMIN_PASSWORD`. `JWT_SECRET` is generated. Leave `REDIS_URL` empty.
-3. After the first deploy open the service URL and run `node scripts/fanout-test.mjs <url>`.
-4. **Keep it awake.** A free web service sleeps after 15 minutes without traffic, which would stop
-   the simulator. Create a free monitor (UptimeRobot or cron-job.org) that requests
-   `GET https://<service>.onrender.com/api/health` every 5 minutes. One always-on free service uses
-   about 744 of the 750 free instance hours in a 31-day month, so run only one service in the account.
-5. Rotate any key that was ever shared outside the Render dashboard (database password, Gemini key).
-
-### Scaling (G1)
-
-With `REDIS_URL` set, every instance publishes balls and live events to Redis pub/sub and fans out
-what it receives, so a fan connected to instance B sees a ball stored by instance A. Sequence numbers
-stay unique because `(match_id, seq)` is the primary key; an instance that loses a race recomputes
-the seq. The simulator, commentary, summaries and scoring run on one instance only, chosen with a
-Postgres advisory lock, and another instance takes over if the leader dies.
-
-Without `REDIS_URL` the app uses an in-process bus and works as a single instance. For Redis on the
-free tier use Render Key Value (free plan) or Upstash (free plan, `rediss://` URL). Redis is
-optional and is not needed for the live link. The free Render plan runs one instance, so the
-two-instance setup is verified by test, not by the live deployment.
-
-Run the two-instance proof with `npm test -w server -- redisBus`: two hubs share one database and a
-Redis-protocol server, a ball stored through instance A reaches a fan connected to instance B.
-
-## AI usage log
-
-| Where                | Tool                             | Use                                                                                         |
-| -------------------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
-| Building the project | Kiro coding agent (Claude)       | Planned and wrote the code, tests and docs in this repository, reviewed by the author.      |
-| Commentary           | Gemini (`gemini-3.1-flash-lite`) | One line per ball from a facts JSON; checked by `isGrounded`, otherwise a template line.    |
-| Innings summaries    | Gemini                           | Summary and three highlights from stored innings facts, checked the same way.               |
-| Ask the match        | Gemini                           | Answers from the facts JSON only; ungrounded or unanswerable questions get a fixed refusal. |
-| Chat moderation      | Gemini, after a local blocklist  | Abusive or not; if the model is down the message is rejected with 503.                      |
+The demo plays one ball every 2 seconds, which is 30 balls a minute. Groq's free tier limits each
+model separately (documented figures: 30 requests a minute for both default models, with token caps
+of about 6,000 a minute for `llama-3.1-8b-instant` and 12,000 for `llama-3.3-70b-versatile`, plus
+daily caps). Commentary runs on the small model with `LLM_BACKGROUND_PER_MINUTE=15`, so about one
+ball in two gets a model-written line. Chat moderation and Ask run on the larger model with
+`LLM_INTERACTIVE_PER_MINUTE=10`, which stays under the token cap. Every other ball gets a template
+line built from the same stored facts, so the feed is never blank and never waits for the model. A
+429 from Groq is retried after its `Retry-After` delay when that is 3 seconds or less. Raising the
+budgets or `SIM_INTERVAL_MS` shifts that ratio. These limits come from Groq's documentation. They
+were not measured against the live API, because the development sandbox cannot reach it.
 
 Model output is never trusted: see [ARCHITECTURE.md](ARCHITECTURE.md#how-the-ai-is-stopped-from-inventing-stats).
 
 ## What is not verified
 
-The development sandbox could not reach Supabase or Gemini and had no real Redis or browser. Tests
+The development sandbox could not reach Supabase or Groq and had no real Redis or browser. Tests
 use an in-process Postgres (PGlite), a stub model and a small Redis-protocol test server. Not yet
-run against the real services: Supabase connection and the advisory lock, live Gemini calls,
+run against the real services: Supabase connection and the advisory lock, live Groq calls,
 real Redis, the Render deployment, and a browser session of the UI.
