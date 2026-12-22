@@ -6,6 +6,11 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 512;
 const MAX_ATTEMPTS = 3;
 const RETRY_BASE_DELAY_MS = 400;
+/**
+ * Most free-tier replies take under a second, but now and then one stalls for 5 to 15 seconds.
+ * A stalled attempt is abandoned and retried, so it does not use up the caller's whole deadline.
+ */
+const DEFAULT_ATTEMPT_TIMEOUT_MS = 2500;
 
 const responseSchema = z.object({
   candidates: z
@@ -40,14 +45,15 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /**
- * Gemini generateContent over REST (free tier). Transient failures (network, 429, 5xx) are
- * retried with exponential backoff until the request's overall deadline.
+ * Gemini generateContent over REST (free tier). Transient failures (network, 429, 5xx, a stalled
+ * attempt) are retried with exponential backoff until the request's overall deadline.
  */
 export class GeminiLlm implements Llm {
   constructor(
     private readonly apiKey: string,
     private readonly model: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly attemptTimeoutMs = DEFAULT_ATTEMPT_TIMEOUT_MS,
   ) {}
 
   async generate(request: LlmRequest): Promise<string> {
@@ -63,7 +69,13 @@ export class GeminiLlm implements Llm {
     }
   }
 
-  private async attempt(request: LlmRequest, signal: AbortSignal): Promise<string> {
+  private async attempt(request: LlmRequest, deadline: AbortSignal): Promise<string> {
+    const signal = AbortSignal.any([deadline, AbortSignal.timeout(this.attemptTimeoutMs)]);
+    const failure = (err: unknown): Error => {
+      if (deadline.aborted) return new LlmError('Timed out waiting for Gemini');
+      if (signal.aborted) return new TransientError('Gemini attempt timed out');
+      return new TransientError(`Gemini request failed: ${errorMessage(err)}`);
+    };
     let res: Response;
     try {
       res = await this.fetchImpl(`${ENDPOINT}/${encodeURIComponent(this.model)}:generateContent`, {
@@ -81,14 +93,17 @@ export class GeminiLlm implements Llm {
         signal,
       });
     } catch (err) {
-      if (signal.aborted) throw new LlmError('Timed out waiting for Gemini');
-      throw new TransientError(`Gemini request failed: ${errorMessage(err)}`);
+      throw failure(err);
     }
     if (!res.ok) {
       const message = `Gemini answered HTTP ${res.status}`;
       throw isTransient(res.status) ? new TransientError(message) : new LlmError(message);
     }
-    const parsed = responseSchema.safeParse(await res.json().catch(() => null));
+    const body: unknown = await res.json().catch((err: unknown) => {
+      if (signal.aborted) throw failure(err);
+      return null;
+    });
+    const parsed = responseSchema.safeParse(body);
     const candidate = parsed.success ? parsed.data.candidates?.[0] : undefined;
     const text = candidate?.content?.parts.map((p) => p.text ?? '').join('');
     if (!text) {

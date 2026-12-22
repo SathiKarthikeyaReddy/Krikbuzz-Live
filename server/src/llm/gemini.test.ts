@@ -10,6 +10,12 @@ const status = (code: number) => new Response('{}', { status: code });
 
 const request = { system: 'be brief', prompt: 'hello' };
 
+/** A fetch that never answers until its signal aborts. */
+const hang = (_url: string, init: RequestInit) =>
+  new Promise<Response>((_resolve, reject) =>
+    init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+  );
+
 describe('GeminiLlm', () => {
   it('posts to generateContent with the key in a header and returns the text', async () => {
     const fetchMock = vi.fn().mockResolvedValue(ok('hi there'));
@@ -67,13 +73,17 @@ describe('GeminiLlm', () => {
     await expect(llm.generate(request)).rejects.toThrow('SAFETY');
   });
 
+  it('abandons a stalled attempt and retries within the deadline', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(hang)
+      .mockImplementationOnce(() => Promise.resolve(ok('second try')));
+    const llm = new GeminiLlm('k', 'm', fetchMock as typeof fetch, 20);
+    expect(await llm.generate({ ...request, timeoutMs: 5000 })).toBe('second try');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('stops at the deadline', async () => {
-    const hang = (_url: string, init: RequestInit) =>
-      new Promise<Response>((_resolve, reject) =>
-        init.signal?.addEventListener('abort', () =>
-          reject(new DOMException('aborted', 'AbortError')),
-        ),
-      );
     const llm = new GeminiLlm('k', 'm', hang as typeof fetch);
     await expect(llm.generate({ ...request, timeoutMs: 30 })).rejects.toThrow('Timed out');
   });
