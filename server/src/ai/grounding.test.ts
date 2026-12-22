@@ -40,6 +40,19 @@ describe('isGrounded', () => {
     },
   );
 
+  it.each(['Seven dots in a row.', 'Eleven off the over.', 'Twenty three runs.'])(
+    'rejects spelled-out numbers that are not in the facts: %s',
+    (text) => {
+      expect(isGrounded(text, facts)).toBe(false);
+    },
+  );
+
+  it('accepts a small spelled-out number that is in the facts', () => {
+    expect(isGrounded('A big SIX from R. Verma!', { runs: 6 })).toBe(true);
+    expect(isGrounded('Four more to the total.', { runs: 4 })).toBe(true);
+    expect(isGrounded('A six!', { runs: 4 })).toBe(false);
+  });
+
   it('does not treat the pronoun "one" as a number', () => {
     expect(isGrounded('No one scored more.', facts)).toBe(true);
   });

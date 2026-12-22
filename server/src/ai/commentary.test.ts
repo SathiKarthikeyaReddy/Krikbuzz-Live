@@ -59,7 +59,7 @@ describe('commentary', () => {
 
   it.each([
     ['a number that is not in the data', 'He has now scored 999 runs in the series.'],
-    ['spelled-out numbers', 'Two sixes in a row, remarkable.'],
+    ['spelled-out numbers', 'Twenty sixes in a row, remarkable.'],
     ['an empty reply', '   '],
     ['several lines', 'First line.\nSecond line.'],
     ['an over-long line', 'x'.repeat(201)],
