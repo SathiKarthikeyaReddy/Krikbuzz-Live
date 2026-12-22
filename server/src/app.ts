@@ -1,5 +1,5 @@
 import express, { type Express } from 'express';
-import { requireAuth, requireRole } from './auth/middleware.js';
+import { optionalAuth, requireAuth, requireRole } from './auth/middleware.js';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 import type { MatchEngine } from './engine.js';
@@ -39,7 +39,7 @@ export function createApp({ config, db, engine, bus, llm, clientDir }: AppDeps):
   app.use('/api/matches', matchRoutes(db, engine, [auth, requireRole('admin')]));
   app.use('/api/matches', predictionRoutes(db, auth));
   app.use('/api/matches', chatRoutes(db, bus, llm, auth));
-  app.use('/api/matches', askRoutes(db, llm, auth));
+  app.use('/api/matches', askRoutes(db, llm, optionalAuth(db, config.jwtSecret)));
   app.use('/api', () => {
     throw new HttpError(404, 'not_found', 'No such endpoint');
   });

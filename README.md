@@ -89,19 +89,19 @@ roughly correct clock. `npm test` runs the same script against an in-process ser
 
 All errors are `{ "error": { "code", "message" } }`.
 
-| Endpoint                                        | Notes                                                                                   |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `GET /api/health`                               | `{ "status": "ok" }`                                                                    |
-| `POST /api/auth/signup`, `POST /api/auth/login` | Return `{ token, user }`. Signup always creates a fan.                                  |
-| `GET /api/matches`                              | Matches with last seq and scoreboard.                                                   |
-| `GET /api/matches/:id/balls?since=`             | Balls after a seq, oldest first, at most 2000 per call.                                 |
-| `WS /ws?matchId=&since=`                        | Replays balls after `since`, then streams `{ "type": "ball", "seq", ... }` live.        |
-| `POST /api/matches/:id/predictions`             | `{ innings, over, bucket }`, bucket `0-5`, `6-10` or `11+`. Only the next over is open. |
-| `GET /api/matches/:id/predictions/mine`         | The caller's predictions with points.                                                   |
-| `GET /api/matches/:id/leaderboard`              | Top 50 by points.                                                                       |
-| `POST /api/matches/:id/chat`                    | 5 messages per 10 s (429), abusive text 422, model outage 503 (fails closed).           |
-| `POST /api/matches/:id/ask`                     | `{ question }` returns `{ answer }`. 5 per minute per fan.                              |
-| `POST /api/matches/:id/simulate`                | Admin only.                                                                             |
+| Endpoint                                        | Notes                                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                               | `{ "status": "ok" }`                                                                                        |
+| `POST /api/auth/signup`, `POST /api/auth/login` | Return `{ token, user }`. Signup always creates a fan.                                                      |
+| `GET /api/matches`                              | Matches with last seq and scoreboard.                                                                       |
+| `GET /api/matches/:id/balls?since=`             | Balls after a seq, oldest first, at most 2000 per call.                                                     |
+| `WS /ws?matchId=&since=`                        | Replays balls after `since`, then streams `{ "type": "ball", "seq", ... }` live.                            |
+| `POST /api/matches/:id/predictions`             | `{ innings, over, bucket }`, bucket `0-5`, `6-10` or `11+`. Only the next over is open.                     |
+| `GET /api/matches/:id/predictions/mine`         | The caller's predictions with points.                                                                       |
+| `GET /api/matches/:id/leaderboard`              | Top 50 by points.                                                                                           |
+| `POST /api/matches/:id/chat`                    | 5 messages per 10 s (429), abusive text 422, model outage 503 (fails closed).                               |
+| `POST /api/matches/:id/ask`                     | `{ question }` returns `{ answer }`. No login needed. 5 per minute per fan, or per address when signed out. |
+| `POST /api/matches/:id/simulate`                | Admin only.                                                                                                 |
 
 ## Feature status
 

@@ -223,9 +223,14 @@ describe('AskMatch', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The assistant is busy');
   });
 
-  it('asks signed-out fans to sign in', () => {
+  it('lets signed-out visitors ask, without an Authorization header', async () => {
+    const fetchMock = stubFetch(jsonResponse(200, { answer: 'Nobody yet.' }));
     renderWithApp(<AskMatch matchId="demo" />);
-    expect(screen.getByRole('link', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Who is the top scorer?' }));
+    expect(await screen.findByText('Nobody yet.')).toBeInTheDocument();
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).not.toHaveProperty('Authorization');
   });
 });
 

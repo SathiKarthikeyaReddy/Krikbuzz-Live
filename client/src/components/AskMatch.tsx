@@ -3,7 +3,6 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { describeError } from '../errors';
 import { useVoiceInput, voiceSupported } from '../speech';
-import { SignInPrompt } from './SignInPrompt';
 
 const SUGGESTIONS = [
   'Who is the top scorer?',
@@ -25,11 +24,11 @@ export function AskMatch({ matchId }: { matchId: string }) {
   const [pending, setPending] = useState(false);
 
   const ask = async (text: string) => {
-    if (!session || !text.trim() || pending) return;
+    if (!text.trim() || pending) return;
     setPending(true);
     setError(null);
     try {
-      const answer = await api.ask(matchId, session.token, text.trim());
+      const answer = await api.ask(matchId, session?.token ?? null, text.trim());
       setExchanges((current) => [{ question: text.trim(), answer }, ...current]);
       setQuestion('');
     } catch (err) {
@@ -45,8 +44,6 @@ export function AskMatch({ matchId }: { matchId: string }) {
     event.preventDefault();
     void ask(question);
   };
-
-  if (!session) return <SignInPrompt action="ask the match a question" />;
 
   return (
     <div className="stack">

@@ -92,7 +92,7 @@ export const api = {
     }).then((r) => r.predictions),
   sendChat: (matchId: string, token: string, text: string) =>
     request<unknown>(`${matchPath(matchId)}/chat`, { method: 'POST', body: { text }, token }),
-  ask: (matchId: string, token: string, question: string) =>
+  ask: (matchId: string, token: string | null, question: string) =>
     request<{ answer: string }>(`${matchPath(matchId)}/ask`, {
       method: 'POST',
       body: { question },

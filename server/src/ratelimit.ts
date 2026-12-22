@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { HttpError } from './errors.js';
 
 export interface LimitResult {
@@ -41,8 +41,24 @@ export class SlidingWindowLimiter {
 
 /** Express middleware limiting each signed-in user. Must run after requireAuth. */
 export function rateLimitPerUser(limiter: SlidingWindowLimiter, message: string): RequestHandler {
+  return rateLimitBy(limiter, message, (req) => req.user!.id);
+}
+
+/** Limits each signed-in user, or each client address when the request is anonymous. */
+export function rateLimitPerUserOrIp(
+  limiter: SlidingWindowLimiter,
+  message: string,
+): RequestHandler {
+  return rateLimitBy(limiter, message, (req) => req.user?.id ?? req.ip ?? 'unknown');
+}
+
+function rateLimitBy(
+  limiter: SlidingWindowLimiter,
+  message: string,
+  keyOf: (req: Request) => string,
+): RequestHandler {
   return (req, res, next) => {
-    const result = limiter.take(req.user!.id);
+    const result = limiter.take(keyOf(req));
     if (!result.allowed) {
       res.set('Retry-After', String(Math.ceil(result.retryAfterMs / 1000)));
       throw new HttpError(429, 'rate_limited', message);

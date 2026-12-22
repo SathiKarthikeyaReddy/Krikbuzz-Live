@@ -11,8 +11,18 @@ declare module 'express-serve-static-core' {
 }
 
 export function requireAuth(db: Db, jwtSecret: string): RequestHandler {
+  return authenticate(db, jwtSecret, true);
+}
+
+/** Like requireAuth, but a request without an Authorization header goes on as anonymous. A bad token is still refused. */
+export function optionalAuth(db: Db, jwtSecret: string): RequestHandler {
+  return authenticate(db, jwtSecret, false);
+}
+
+function authenticate(db: Db, jwtSecret: string, required: boolean): RequestHandler {
   return async (req: Request, _res: Response, next: NextFunction) => {
     const header = req.header('authorization') ?? '';
+    if (!required && header === '') return next();
     const [scheme, token] = header.split(' ');
     const userId =
       scheme?.toLowerCase() === 'bearer' && token ? verifyToken(token, jwtSecret) : null;

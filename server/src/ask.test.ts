@@ -42,9 +42,23 @@ async function topScorer(): Promise<{ name: string; runs: number }> {
 }
 
 describe('POST /api/matches/:id/ask', () => {
-  it('needs a token', async () => {
-    expect((await ask(null, { question: 'who is the top scorer?' })).status).toBe(401);
+  it('answers without a token', async () => {
+    ctx.llm.handler = () => '{"answerable": true, "answer": "Fine."}';
+    const res = await ask(null, { question: 'who is the top scorer?' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ answer: 'Fine.' });
   });
+
+  it.each([['Bearer not-a-token'], ['Basic abc'], ['garbage']])(
+    'refuses the bad credential %j with 401',
+    async (header) => {
+      const res = await request(ctx.baseUrl)
+        .post('/api/matches/demo/ask')
+        .set('Authorization', header)
+        .send({ question: 'score?' });
+      expect(res.status).toBe(401);
+    },
+  );
 
   it.each([[{ question: '  ' }], [{}], [{ question: 'x'.repeat(301) }]])(
     'rejects invalid input %j',
@@ -119,5 +133,22 @@ describe('POST /api/matches/:id/ask', () => {
     const res = await ask(fan.token, { question: 'one more' });
     expect(res.status).toBe(429);
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+  });
+});
+
+describe('anonymous asking', () => {
+  it('allows 5 questions per minute per address, then 429', async () => {
+    const fresh = await createTestContext(4);
+    try {
+      fresh.llm.handler = () => '{"answerable": false, "answer": ""}';
+      const post = () =>
+        request(fresh.baseUrl).post('/api/matches/demo/ask').send({ question: 'score?' });
+      for (let i = 0; i < 5; i++) expect((await post()).status).toBe(200);
+      const res = await post();
+      expect(res.status).toBe(429);
+      expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    } finally {
+      await fresh.close();
+    }
   });
 });
