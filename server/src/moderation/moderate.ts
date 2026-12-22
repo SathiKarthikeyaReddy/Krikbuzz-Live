@@ -3,7 +3,11 @@ import { generateJson } from '../llm/json.js';
 import type { Llm } from '../llm/types.js';
 import { containsBlockedTerm } from './blocklist.js';
 
-const MODERATION_TIMEOUT_MS = 5000;
+/**
+ * Deadline for the whole model call. GroqLlm abandons a stalled attempt after 4 s and backs off
+ * 0.4 s, so this leaves about 3.6 s for the retry. A timeout blocks the message (fails closed).
+ */
+export const MODERATION_TIMEOUT_MS = 8000;
 
 const SYSTEM_PROMPT = `You moderate a live chat on a cricket fan site. Decide whether the message is abusive.
 Abusive means: insults or harassment aimed at people, hate speech, slurs, threats, sexual harassment, or encouraging self-harm.

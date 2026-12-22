@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_ATTEMPT_TIMEOUT_MS, GroqLlm, RETRY_BASE_DELAY_MS } from '../llm/groq.js';
 import { LlmError } from '../llm/types.js';
 import { StubLlm } from '../testing/stubLlm.js';
 import { containsBlockedTerm } from './blocklist.js';
-import { isMessageAllowed } from './moderate.js';
+import { isMessageAllowed, MODERATION_TIMEOUT_MS } from './moderate.js';
 
 describe('containsBlockedTerm', () => {
   it.each([
@@ -59,4 +60,29 @@ describe('isMessageAllowed', () => {
       LlmError,
     );
   });
+
+  it('leaves room for a slow retry after a stalled first attempt', async () => {
+    const reply = (text: string) =>
+      new Response(JSON.stringify({ choices: [{ message: { content: text } }] }));
+    let calls = 0;
+    const fetchImpl = ((_url: string, init: RequestInit) => {
+      calls++;
+      if (calls === 1) {
+        return new Promise<Response>((_resolve, reject) =>
+          init.signal?.addEventListener('abort', () => reject(new DOMException('x', 'AbortError'))),
+        );
+      }
+      return new Promise<Response>((resolve) =>
+        setTimeout(() => resolve(reply('{"abusive": false}')), 1000),
+      );
+    }) as typeof fetch;
+    const llm = new GroqLlm('k', 'm', fetchImpl);
+
+    expect(await isMessageAllowed(llm, 'great over')).toBe(true);
+    expect(calls).toBe(2);
+    // A stalled attempt, the backoff and a 1 s retry must fit inside the deadline.
+    expect(MODERATION_TIMEOUT_MS).toBeGreaterThan(
+      DEFAULT_ATTEMPT_TIMEOUT_MS + RETRY_BASE_DELAY_MS + 1000,
+    );
+  }, 15_000);
 });

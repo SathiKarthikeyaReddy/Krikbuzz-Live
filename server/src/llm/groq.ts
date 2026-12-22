@@ -5,11 +5,11 @@ const ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 512;
 const MAX_ATTEMPTS = 3;
-const RETRY_BASE_DELAY_MS = 400;
+export const RETRY_BASE_DELAY_MS = 400;
 /** The longest wait the server's Retry-After header may ask of us before we give up instead. */
 const MAX_RETRY_AFTER_MS = 3000;
 /** A stalled attempt is abandoned and retried, so it does not use up the caller's whole deadline. */
-const DEFAULT_ATTEMPT_TIMEOUT_MS = 4000;
+export const DEFAULT_ATTEMPT_TIMEOUT_MS = 4000;
 
 const responseSchema = z.object({
   choices: z
