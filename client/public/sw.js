@@ -1,6 +1,6 @@
 /* global self, caches, fetch, clients, URL, Request */
 // Caches the app shell and the latest match data so a reload offline still shows the scorecard.
-const CACHE = 'krikbuzz-v1';
+const CACHE = 'krikbuzz-v2';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -55,12 +55,31 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+// A wicket alert from the server. Skipped while the app is on screen, where the feed already shows it.
+self.addEventListener('push', (event) => {
+  const alert = event.data?.json();
+  if (!alert) return;
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      if (windows.some((w) => w.visibilityState === 'visible')) return undefined;
+      return self.registration.showNotification(alert.title, {
+        body: alert.body,
+        icon: '/icon.svg',
+        tag: `wicket-${alert.matchId}`,
+        data: { matchId: alert.matchId },
+      });
+    }),
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const { matchId } = event.notification.data ?? {};
+  const target = matchId ? `/match/${encodeURIComponent(matchId)}` : '/';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       const open = windows[0];
-      return open ? open.focus() : clients.openWindow('/');
+      return open ? open.focus() : clients.openWindow(target);
     }),
   );
 });

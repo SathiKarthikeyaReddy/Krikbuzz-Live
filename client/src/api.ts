@@ -22,7 +22,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
   token?: string | null;
 }
@@ -98,6 +98,11 @@ export const api = {
       body: { question },
       token,
     }).then((r) => r.answer),
+  pushKey: () => request<{ publicKey: string }>('/api/push/key').then((r) => r.publicKey),
+  pushSubscribe: (subscription: PushSubscriptionJSON, matchId: string) =>
+    request<unknown>('/api/push/subscribe', { method: 'POST', body: { ...subscription, matchId } }),
+  pushUnsubscribe: (endpoint: string) =>
+    request<unknown>('/api/push/subscribe', { method: 'DELETE', body: { endpoint } }),
   simulate: (matchId: string, token: string, balls: number) =>
     request<unknown>(`${matchPath(matchId)}/simulate`, { method: 'POST', body: { balls }, token }),
 };

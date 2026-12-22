@@ -23,7 +23,7 @@ export function MatchCentre() {
   const { load, state, connection, reload } = useMatch(matchId);
   const [tab, setTab] = useState<TabId>('feed');
   const latest = state.balls.at(-1);
-  const alerts = useWicketAlerts(latest);
+  const alerts = useWicketAlerts(latest, matchId);
 
   return (
     <>
