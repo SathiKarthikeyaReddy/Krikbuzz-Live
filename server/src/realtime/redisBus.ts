@@ -1,7 +1,7 @@
 import { Redis } from 'ioredis';
 import type { Ball } from '../balls.js';
 import { LocalBus, type LiveBus } from './bus.js';
-import type { LiveEvent } from './events.js';
+import { isBall, isLiveEvent, type LiveEvent } from './events.js';
 
 const BALLS_CHANNEL = 'krikbuzz:balls';
 const EVENTS_CHANNEL = 'krikbuzz:events';
@@ -26,8 +26,14 @@ export class RedisBus implements LiveBus {
         console.error(`Ignoring malformed message on ${channel}`);
         return;
       }
-      if (channel === BALLS_CHANNEL) void this.local.publish(payload as Ball);
-      else void this.local.publishEvent(payload as LiveEvent);
+      if (channel === BALLS_CHANNEL) {
+        if (isBall(payload)) void this.local.publish(payload);
+        else console.error(`Ignoring message with an unexpected shape on ${channel}`);
+      } else if (isLiveEvent(payload)) {
+        void this.local.publishEvent(payload);
+      } else {
+        console.error(`Ignoring message with an unexpected shape on ${channel}`);
+      }
     });
   }
 
