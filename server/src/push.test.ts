@@ -1,0 +1,86 @@
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestContext, type TestContext } from './testing/context.js';
+
+const vapid = { publicKey: 'test-public-key', privateKey: 'private', subject: 'mailto:a@b.co' };
+const subscription = {
+  endpoint: 'https://push.test/endpoint-1',
+  keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
+};
+
+describe('push routes with keys configured', () => {
+  let ctx: TestContext;
+  beforeAll(async () => {
+    ctx = await createTestContext(1, { vapid });
+  });
+  afterAll(() => ctx.close());
+  const api = () => request(ctx.baseUrl);
+  const stored = async () =>
+    (
+      await ctx.db.query<{ endpoint: string; match_id: string; auth: string }>(
+        'SELECT endpoint, match_id, auth FROM push_subscriptions',
+      )
+    ).rows;
+
+  it('returns the public key', async () => {
+    const res = await api().get('/api/push/key');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ publicKey: 'test-public-key' });
+  });
+
+  it('stores a subscription for the demo match and upserts by endpoint', async () => {
+    expect((await api().post('/api/push/subscribe').send(subscription)).status).toBe(201);
+    const again = { ...subscription, keys: { p256dh: 'p256dh-key', auth: 'new-auth' } };
+    expect((await api().post('/api/push/subscribe').send(again)).status).toBe(201);
+    expect(await stored()).toEqual([
+      { endpoint: subscription.endpoint, match_id: 'demo', auth: 'new-auth' },
+    ]);
+  });
+
+  it('rejects bad input and unknown matches', async () => {
+    const bad = [
+      { ...subscription, endpoint: 'http://push.test/insecure' },
+      { ...subscription, endpoint: 'not a url' },
+      { endpoint: subscription.endpoint },
+      { ...subscription, keys: { p256dh: '', auth: 'a' } },
+    ];
+    for (const body of bad) {
+      expect((await api().post('/api/push/subscribe').send(body)).status).toBe(400);
+    }
+    const unknown = await api()
+      .post('/api/push/subscribe')
+      .send({ ...subscription, matchId: 'nope' });
+    expect(unknown.status).toBe(404);
+  });
+
+  it('deletes a subscription, and deleting twice is fine', async () => {
+    const del = () => api().delete('/api/push/subscribe').send({ endpoint: subscription.endpoint });
+    expect((await del()).status).toBe(204);
+    expect((await del()).status).toBe(204);
+    expect(await stored()).toEqual([]);
+    expect((await api().delete('/api/push/subscribe').send({})).status).toBe(400);
+  });
+
+  it('limits requests per address', async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 25; i++) {
+      codes.push((await api().delete('/api/push/subscribe').send({ endpoint: 'x' })).status);
+    }
+    expect(codes).toContain(429);
+  });
+});
+
+describe('push routes without keys', () => {
+  let ctx: TestContext;
+  beforeAll(async () => {
+    ctx = await createTestContext();
+  });
+  afterAll(() => ctx.close());
+
+  it('answers 404 everywhere', async () => {
+    const api = request(ctx.baseUrl);
+    expect((await api.get('/api/push/key')).status).toBe(404);
+    expect((await api.post('/api/push/subscribe').send(subscription)).status).toBe(404);
+    expect((await api.delete('/api/push/subscribe').send({ endpoint: 'x' })).status).toBe(404);
+  });
+});

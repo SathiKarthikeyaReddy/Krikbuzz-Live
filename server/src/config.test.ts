@@ -40,3 +40,27 @@ describe('loadConfig defaults', () => {
     expect(ballsPerMinute).toBeLessThanOrEqual(llmBackgroundPerMinute);
   });
 });
+
+describe('loadConfig push keys', () => {
+  const vapid = {
+    VAPID_PUBLIC_KEY: 'public',
+    VAPID_PRIVATE_KEY: 'private',
+    VAPID_SUBJECT: 'mailto:ops@example.com',
+  };
+
+  it('disables push without keys and enables it with all three', () => {
+    expect(loadConfig(env).vapid).toBeUndefined();
+    expect(loadConfig({ ...env, ...vapid }).vapid).toEqual({
+      publicKey: 'public',
+      privateKey: 'private',
+      subject: 'mailto:ops@example.com',
+    });
+  });
+
+  it('rejects a partial set of keys and a subject that is not mailto: or https', () => {
+    expect(() => loadConfig({ ...env, VAPID_PUBLIC_KEY: 'public' })).toThrow('VAPID');
+    expect(() => loadConfig({ ...env, ...vapid, VAPID_SUBJECT: 'ops@example.com' })).toThrow(
+      'VAPID_SUBJECT',
+    );
+  });
+});

@@ -11,6 +11,7 @@ import { runMigrations, seed } from './migrate.js';
 import { GroqLlm } from './llm/groq.js';
 import { LimitedLlm } from './llm/limited.js';
 import { PredictionScorer } from './predictions/scorer.js';
+import { PushService, webPushSender } from './push/pushService.js';
 import { Leadership, advisoryLockAcquire } from './leader.js';
 import { LocalBus } from './realtime/bus.js';
 import { RedisBus } from './realtime/redisBus.js';
@@ -52,6 +53,8 @@ const leadership = new Leadership(
       new SummaryService(db, bus, backgroundLlm),
       new PredictionScorer(db, bus),
     ];
+    if (config.vapid)
+      backgroundServices.push(new PushService(db, bus, webPushSender(config.vapid)));
     if (config.simulatorEnabled) simulator.start();
   },
   async () => {

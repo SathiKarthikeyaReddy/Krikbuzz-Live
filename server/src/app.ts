@@ -11,6 +11,7 @@ import { authRoutes } from './routes/auth.js';
 import { chatRoutes } from './routes/chat.js';
 import { matchRoutes } from './routes/matches.js';
 import { predictionRoutes } from './routes/predictions.js';
+import { pushRoutes } from './routes/push.js';
 import { serveClient } from './static.js';
 
 export interface AppDeps {
@@ -40,6 +41,7 @@ export function createApp({ config, db, engine, bus, llm, clientDir }: AppDeps):
   app.use('/api/matches', predictionRoutes(db, auth));
   app.use('/api/matches', chatRoutes(db, bus, llm, auth));
   app.use('/api/matches', askRoutes(db, llm, optionalAuth(db, config.jwtSecret)));
+  app.use('/api/push', pushRoutes(db, config.vapid?.publicKey));
   app.use('/api', () => {
     throw new HttpError(404, 'not_found', 'No such endpoint');
   });

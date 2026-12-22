@@ -15,7 +15,20 @@ const schema = z.object({
   SIMULATOR: z.enum(['on', 'off']).default('on'),
   REDIS_URL: z.string().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z
+    .string()
+    .regex(/^(mailto:.+|https:\/\/.+)$/, 'must be a mailto: address or an https URL')
+    .optional(),
 });
+
+export interface VapidConfig {
+  publicKey: string;
+  privateKey: string;
+  /** A mailto: address or https URL that push services can use to contact the operator. */
+  subject: string;
+}
 
 export interface Config {
   databaseUrl: string;
@@ -38,6 +51,8 @@ export interface Config {
   redisUrl?: string;
   /** Proxies in front of the app whose X-Forwarded-For entries are trusted. 0 means none. */
   trustProxy: number;
+  /** Keys for Web Push wicket alerts. Unset means push is disabled. */
+  vapid?: VapidConfig;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -47,6 +62,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error(`Invalid environment: ${problems}`);
   }
   const e = parsed.data;
+  const vapidValues = [e.VAPID_PUBLIC_KEY, e.VAPID_PRIVATE_KEY, e.VAPID_SUBJECT].filter(Boolean);
+  if (vapidValues.length !== 0 && vapidValues.length !== 3) {
+    throw new Error(
+      'Invalid environment: set all of VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT, or none',
+    );
+  }
   return {
     databaseUrl: e.DATABASE_URL,
     groqApiKey: e.GROQ_API_KEY,
@@ -62,5 +83,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     simulatorEnabled: e.SIMULATOR === 'on',
     redisUrl: e.REDIS_URL || undefined,
     trustProxy: e.TRUST_PROXY,
+    vapid:
+      e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY && e.VAPID_SUBJECT
+        ? {
+            publicKey: e.VAPID_PUBLIC_KEY,
+            privateKey: e.VAPID_PRIVATE_KEY,
+            subject: e.VAPID_SUBJECT,
+          }
+        : undefined,
   };
 }
