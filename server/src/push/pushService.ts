@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import { sendNotification } from 'web-push';
 import { templateCommentary } from '../ai/commentary.js';
 import type { Ball } from '../balls.js';
 import type { VapidConfig } from '../config.js';
@@ -20,7 +20,7 @@ export type PushSender = (target: PushTarget, payload: string) => Promise<void>;
 
 export function webPushSender(vapid: VapidConfig): PushSender {
   return async (target, payload) => {
-    await webpush.sendNotification(target, payload, { TTL: TTL_SECONDS, vapidDetails: vapid });
+    await sendNotification(target, payload, { TTL: TTL_SECONDS, vapidDetails: vapid });
   };
 }
 

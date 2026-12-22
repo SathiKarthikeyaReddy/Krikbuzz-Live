@@ -4,7 +4,8 @@ import { LocalBus } from '../realtime/bus.js';
 import { createTestDb, seededRng } from '../testing/context.js';
 import { MatchEngine } from '../engine.js';
 import { seed } from '../migrate.js';
-import { PushService, type PushTarget } from './pushService.js';
+import { generateVAPIDKeys } from 'web-push';
+import { PushService, webPushSender, type PushTarget } from './pushService.js';
 
 let db: Db;
 let bus: LocalBus;
@@ -107,5 +108,19 @@ describe('PushService', () => {
     await service.stop();
     await playUntilWickets(1);
     expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('webPushSender', () => {
+  it('calls the real web-push library, which rejects a malformed subscription before any network use', async () => {
+    const keys = generateVAPIDKeys();
+    const send = webPushSender({
+      publicKey: keys.publicKey,
+      privateKey: keys.privateKey,
+      subject: 'mailto:test@example.com',
+    });
+    await expect(
+      send({ endpoint: 'https://push.example.com/x', keys: { p256dh: 'bad', auth: 'bad' } }, '{}'),
+    ).rejects.toThrow();
   });
 });
