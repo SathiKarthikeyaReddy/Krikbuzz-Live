@@ -36,7 +36,7 @@ For one process that serves everything, as in production: `npm run build && npm 
 | `JWT_SECRET`                 | yes      | At least 16 random characters, signs login tokens (`openssl rand -hex 32`).                                                  |
 | `ADMIN_EMAIL`                | no       | Together with `ADMIN_PASSWORD`, creates or resets the admin account on every start. Without both there is no admin.          |
 | `ADMIN_PASSWORD`             | no       | At least 8 characters. Choose your own; nothing in the repository is an admin password.                                      |
-| `GEMINI_MODEL`               | no       | Default `gemini-2.5-flash-lite`.                                                                                             |
+| `GEMINI_MODEL`               | no       | Default `gemini-3.1-flash-lite`.                                                                                             |
 | `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 6.                                                              |
 | `LLM_INTERACTIVE_PER_MINUTE` | no       | Model calls per minute for chat moderation and Ask the match. Default 8.                                                     |
 | `PORT`                       | no       | Default 3000.                                                                                                                |
@@ -158,7 +158,7 @@ Redis-protocol server, a ball stored through instance A reaches a fan connected 
 | Where                | Tool                             | Use                                                                                         |
 | -------------------- | -------------------------------- | ------------------------------------------------------------------------------------------- |
 | Building the project | Kiro coding agent (Claude)       | Planned and wrote the code, tests and docs in this repository, reviewed by the author.      |
-| Commentary           | Gemini (`gemini-2.5-flash-lite`) | One line per ball from a facts JSON; checked by `isGrounded`, otherwise a template line.    |
+| Commentary           | Gemini (`gemini-3.1-flash-lite`) | One line per ball from a facts JSON; checked by `isGrounded`, otherwise a template line.    |
 | Innings summaries    | Gemini                           | Summary and three highlights from stored innings facts, checked the same way.               |
 | Ask the match        | Gemini                           | Answers from the facts JSON only; ungrounded or unanswerable questions get a fixed refusal. |
 | Chat moderation      | Gemini, after a local blocklist  | Abusive or not; if the model is down the message is rejected with 503.                      |

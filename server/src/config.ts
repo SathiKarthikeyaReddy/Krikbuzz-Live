@@ -3,7 +3,7 @@ import { z } from 'zod';
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
   GEMINI_API_KEY: z.string().min(1),
-  GEMINI_MODEL: z.string().min(1).default('gemini-2.5-flash-lite'),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.1-flash-lite'),
   LLM_BACKGROUND_PER_MINUTE: z.coerce.number().int().min(0).default(6),
   LLM_INTERACTIVE_PER_MINUTE: z.coerce.number().int().min(0).default(8),
   JWT_SECRET: z.string().min(16, 'JWT_SECRET must be at least 16 characters'),
