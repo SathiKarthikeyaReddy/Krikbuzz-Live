@@ -109,18 +109,23 @@ All errors are `{ "error": { "code", "message" } }`.
 
 ## Feature status
 
-| Feature                                                                     | Status                                                                                                                      |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Ball-by-ball feed over WebSocket, gap-free reconnect replay with `since`    | Done, tested                                                                                                                |
-| Scoreboard, run rate, demo match that loops forever                         | Done, tested                                                                                                                |
-| Sign up, log in, admin role from environment                                | Done, tested                                                                                                                |
-| Over predictions, scoring (10 / 3 / 0), live leaderboard                    | Done, tested                                                                                                                |
-| Live chat, rate limit, AI moderation that fails closed                      | Done, tested with a stub model                                                                                              |
-| AI commentary and innings summaries, grounded in stored facts               | Done, tested with a stub model                                                                                              |
-| Ask the match (text and browser voice input), answers only from facts       | Done, tested with a stub model                                                                                              |
-| Mobile-first client, installable PWA, offline last scorecard, wicket alerts | Done; Web Push alerts with the app closed when `VAPID_*` is set (delivery not verified, see below), in-app alerts otherwise |
-| G1: hub scaled across 2 instances with Redis pub/sub                        | Done; proven with a Redis-protocol test server, see below                                                                   |
-| Deploy on Render free tier with uptime ping                                 | Config written; you create the service (see Deploy)                                                                         |
+Verified means how the feature was checked: **tests** are automated (`npm test`, PGlite and a stub model), **live run** means a real server, real Postgres 18 (embedded), headless Chromium at 390 px wide and, for G1, a real Redis 7.2.4, with a fake `api.groq.com` standing in for the model. **Unverified** means no check against the real service.
+
+| ID    | Feature                                                                            | Status         | How it was verified                                                                                                                                        |
+| ----- | ---------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1    | Sign up, log in, admin role from environment, role cannot be escalated at signup   | Done           | Tests and live run (browser sign up, sign out, log in, wrong password)                                                                                     |
+| M2    | Sequenced balls, scoreboard, run rate, demo match that loops forever               | Done           | Tests and live run                                                                                                                                         |
+| M3    | WebSocket fan-out and gap-free reconnect replay with `since`                       | Done           | Tests, and the 50-fan script against a live server (median 3 ms, max 5 ms, replay without gap or duplicate)                                                |
+| M4    | Over predictions (10 / 3 / 0 points), live leaderboard                             | Done           | Tests and live run (prediction placed in the browser)                                                                                                      |
+| M5    | Chat with rate limit and AI moderation that fails closed                           | Done           | Tests and live run with a fake model (message appears, abusive one shows the 422 text). Real Groq moderation is unverified                                 |
+| M6    | AI commentary and innings summaries, Ask the match grounded in stored facts        | Done           | Tests, and live run with a fake model (anonymous and signed-in Ask). Real Groq output and quota behaviour are unverified                                   |
+| M7    | Mobile-first UI and accessibility (labels, roles, tab keyboard navigation, alerts) | Done           | Tests and live run at 390 px: no horizontal scroll, arrow, Home and End keys move between tabs, loading, error and empty states                            |
+| G1    | Hub scaled across two instances with Redis pub/sub, one leader                     | Done           | Live run: two servers on one real Redis and one Postgres, `fanout-test.mjs` against the follower passes 7 of 7, killing the leader hands over in about 4 s |
+| G2    | Innings summary with 3 highlights, produced by the leader                          | Done           | Tests with a stub model. Real model output is unverified                                                                                                   |
+| Bonus | Web Push wicket alerts (needs `VAPID_*`; in-app alerts otherwise)                  | Done           | Tests with a fake sender, and the real `web-push` library is exercised in a test. Delivery through a browser push service is unverified                    |
+| Bonus | Installable PWA with the last scorecard offline                                    | Done           | Tests. Install prompt and offline use on a real device are unverified                                                                                      |
+| Bonus | Voice input for Ask                                                                | Done           | Tests with a mocked speech API. Real microphone use is unverified                                                                                          |
+| Ops   | Deploy on the Render free tier with an uptime ping                                 | Config written | Not deployed; you create the service (see [Deploy](#deploy))                                                                                               |
 
 ### Commentary budget
 
@@ -139,10 +144,34 @@ Model output is never trusted: see [ARCHITECTURE.md](ARCHITECTURE.md#how-the-ai-
 
 ## What is not verified
 
-The development sandbox could not reach Supabase or Groq and had no real Redis or browser. Tests
-use an in-process Postgres (PGlite), a stub model and a small Redis-protocol test server. Not yet
-run against the real services: Supabase connection and the advisory lock, live Groq calls,
-real Redis, the Render deployment, and a browser session of the UI. Web Push is tested with a fake
-sender and a mocked `pushManager`; real delivery through browser push services was not verified
-from the sandbox. Web Push needs HTTPS (Render provides it) and, on iOS, an
-installed PWA.
+The development sandbox reaches neither `api.groq.com` nor the Supabase pooler (its outbound proxy
+refuses both), so these were never run against the real services:
+
+- Groq: real commentary, moderation and Ask replies, and the actual `x-ratelimit-*` limits. The
+  figures in [Commentary budget](#commentary-budget) come from Groq's documentation.
+- Supabase: `npm run migrate` and the advisory-lock leader election through the session pooler. Both
+  work against a local Postgres 18.
+- The Render deployment, Web Push delivery through real browser push services (HTTPS required, and
+  an installed PWA on iOS), and the PWA on a physical phone.
+
+The checks that did run against real components are listed in [Feature status](#feature-status).
+
+## Scaling (G1)
+
+Set `REDIS_URL` on every instance (for example a free Upstash or Render Key Value URL) and each one
+publishes balls and events to Redis and delivers what comes back. One instance at a time holds a
+Postgres advisory lock and runs the simulator, commentary, summaries and scoring; the others take
+over within about 5 seconds if it dies. The lock needs a session-mode connection, so on Supabase use
+the session pooler on port 5432, not 6543. Rate limits and model budgets stay per instance, see
+[ARCHITECTURE.md](ARCHITECTURE.md#two-instances). Check a cluster with
+`node scripts/fanout-test.mjs http://<follower>:<port>`.
+
+## Deploy
+
+1. Push the repository to GitHub and create a Render Blueprint from `render.yaml` (free web service).
+2. In the Render dashboard set `DATABASE_URL` (Supabase session pooler), `GROQ_API_KEY`, `ADMIN_EMAIL`
+   and `ADMIN_PASSWORD`. `JWT_SECRET` is generated. `TRUST_PROXY` is already 1.
+3. Optionally set the three `VAPID_*` variables for Web Push.
+4. Point a free uptime pinger (for example UptimeRobot) at `/api/health` every 5 minutes so the free
+   service does not sleep during a match.
+5. Run `node scripts/fanout-test.mjs https://<your-service>.onrender.com` to check the live feed.

@@ -90,6 +90,9 @@ automatically if the leader crashes because the lock dies with its connection. T
 to the shared bus, so balls stored by any instance, including an admin's `simulate` call on a
 follower, are commented on and scored.
 
+Everything read from Redis is validated before it reaches a fan: a malformed ball or event is
+dropped and logged instead of being cast to a type and forwarded.
+
 Rate limits for chat, Ask and sign-in, and the model call budgets, are held in memory per instance.
 With two instances a fan can send twice the chat limit, and the interactive model calls double:
 10 on each instance is 20 a minute, still under the 30 a minute Groq's free tier allows for the
@@ -130,6 +133,9 @@ The model is never asked to know cricket. It is given a facts JSON computed from
   (default 10 calls a minute, shared by every fan and Ask) bounds how many non-blocklisted chat
   messages are accepted; past it chat answers 503 until the window moves. This is a deliberate
   trade-off for abuse safety on a free quota. Raise `LLM_INTERACTIVE_PER_MINUTE` on a paid key.
+- **Ask needs no login.** Anyone can ask, so the limit of 5 a minute is keyed by user when signed in
+  and by client address when not. That address comes from `X-Forwarded-For` through the configured
+  `TRUST_PROXY` hop count; a wrong value lets clients spoof their address or share one bucket.
 - **Sign-in is throttled.** Signup and login allow 30 attempts a minute per client address, since
   each runs scrypt. Login hashes a dummy value for unknown emails so timing does not reveal whether
   an account exists. The app trusts one proxy hop (`trust proxy 1`) to read the client address.
@@ -197,4 +203,7 @@ match gets its own channel, leader and set of instances, and nothing is shared e
 `npm test` runs the server tests against an in-process Postgres (PGlite) with a stub model, plus the
 client tests. They cover the contract of each endpoint, replay and hand-off, grounding, moderation,
 rate limits, the two-instance Redis path, leader election logic, and the 50-fan script. The advisory
-lock against real Postgres and Redis against a real server are not covered by automated tests.
+lock against real Postgres and Redis against a real server are not covered by automated tests. They
+were checked by hand once: two server instances on one embedded Postgres 18 and a real Redis 7.2.4,
+the 50-fan script against the follower, and a leader killed to confirm the hand-over. Groq and
+Supabase were not reachable from the development sandbox (see "What is not verified" in the README).
