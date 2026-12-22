@@ -29,22 +29,25 @@ For one process that serves everything, as in production: `npm run build && npm 
 
 `.env` is git-ignored. Never commit it.
 
-| Variable                     | Required | Meaning                                                                                                                                       |
-| ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`               | yes      | Postgres URL. On Supabase use the **session pooler** (port 5432); the leader lock needs a session-mode connection.                            |
-| `GROQ_API_KEY`               | yes      | Key from <https://console.groq.com/keys>.                                                                                                     |
-| `JWT_SECRET`                 | yes      | At least 16 random characters, signs login tokens (`openssl rand -hex 32`).                                                                   |
-| `ADMIN_EMAIL`                | no       | Together with `ADMIN_PASSWORD`, creates or resets the admin account on every start. Without both there is no admin.                           |
-| `ADMIN_PASSWORD`             | no       | At least 8 characters. Choose your own; nothing in the repository is an admin password.                                                       |
-| `GROQ_MODEL`                 | no       | Chat moderation and Ask the match. Default `llama-3.3-70b-versatile`.                                                                         |
-| `GROQ_COMMENTARY_MODEL`      | no       | Commentary and summaries. Default `llama-3.1-8b-instant`.                                                                                     |
-| `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 24.                                                                              |
-| `LLM_INTERACTIVE_PER_MINUTE` | no       | Model calls per minute for chat moderation and Ask the match. Default 10.                                                                     |
-| `PORT`                       | no       | Default 3000.                                                                                                                                 |
-| `SIM_INTERVAL_MS`            | no       | Milliseconds between simulated balls. Default 3000.                                                                                           |
-| `SIMULATOR`                  | no       | `off` stops the demo simulator.                                                                                                               |
-| `TRUST_PROXY`                | no       | Proxies in front of the app whose `X-Forwarded-For` entries are trusted for per-address limits. Default 1 (Render). 0 for direct connections. |
-| `REDIS_URL`                  | no       | Shares the WebSocket fan-out between instances. Empty means one instance and an in-process bus (see [Scaling](#scaling-g1)).                  |
+| Variable                     | Required | Meaning                                                                                                                                              |
+| ---------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`               | yes      | Postgres URL. On Supabase use the **session pooler** (port 5432); the leader lock needs a session-mode connection.                                   |
+| `GROQ_API_KEY`               | yes      | Key from <https://console.groq.com/keys>.                                                                                                            |
+| `JWT_SECRET`                 | yes      | At least 16 random characters, signs login tokens (`openssl rand -hex 32`).                                                                          |
+| `ADMIN_EMAIL`                | no       | Together with `ADMIN_PASSWORD`, creates or resets the admin account on every start. Without both there is no admin.                                  |
+| `ADMIN_PASSWORD`             | no       | At least 8 characters. Choose your own; nothing in the repository is an admin password.                                                              |
+| `GROQ_MODEL`                 | no       | Chat moderation and Ask the match. Default `llama-3.3-70b-versatile`.                                                                                |
+| `GROQ_COMMENTARY_MODEL`      | no       | Commentary and summaries. Default `llama-3.1-8b-instant`.                                                                                            |
+| `LLM_BACKGROUND_PER_MINUTE`  | no       | Model calls per minute for commentary and summaries. Default 24.                                                                                     |
+| `LLM_INTERACTIVE_PER_MINUTE` | no       | Model calls per minute for chat moderation and Ask the match. Default 10.                                                                            |
+| `PORT`                       | no       | Default 3000.                                                                                                                                        |
+| `SIM_INTERVAL_MS`            | no       | Milliseconds between simulated balls. Default 3000.                                                                                                  |
+| `SIMULATOR`                  | no       | `off` stops the demo simulator.                                                                                                                      |
+| `TRUST_PROXY`                | no       | Proxies in front of the app whose `X-Forwarded-For` entries are trusted for per-address limits. Default 1 (Render). 0 for direct connections.        |
+| `REDIS_URL`                  | no       | Shares the WebSocket fan-out between instances. Empty means one instance and an in-process bus (see [Scaling](#scaling-g1)).                         |
+| `VAPID_PUBLIC_KEY`           | no       | Web Push wicket alerts that arrive with the app closed. Set all three `VAPID_*` variables or none. Generate with `npx web-push generate-vapid-keys`. |
+| `VAPID_PRIVATE_KEY`          | no       | Private half of the VAPID key pair. Keep it secret.                                                                                                  |
+| `VAPID_SUBJECT`              | no       | A `mailto:` address or `https://` URL that push services can use to contact you.                                                                     |
 
 ### Test logins
 
@@ -106,18 +109,18 @@ All errors are `{ "error": { "code", "message" } }`.
 
 ## Feature status
 
-| Feature                                                                     | Status                                                       |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Ball-by-ball feed over WebSocket, gap-free reconnect replay with `since`    | Done, tested                                                 |
-| Scoreboard, run rate, demo match that loops forever                         | Done, tested                                                 |
-| Sign up, log in, admin role from environment                                | Done, tested                                                 |
-| Over predictions, scoring (10 / 3 / 0), live leaderboard                    | Done, tested                                                 |
-| Live chat, rate limit, AI moderation that fails closed                      | Done, tested with a stub model                               |
-| AI commentary and innings summaries, grounded in stored facts               | Done, tested with a stub model                               |
-| Ask the match (text and browser voice input), answers only from facts       | Done, tested with a stub model                               |
-| Mobile-first client, installable PWA, offline last scorecard, wicket alerts | Done; wicket alerts only while the app is open (no Web Push) |
-| G1: hub scaled across 2 instances with Redis pub/sub                        | Done; proven with a Redis-protocol test server, see below    |
-| Deploy on Render free tier with uptime ping                                 | Config written; you create the service (see Deploy)          |
+| Feature                                                                     | Status                                                                                                                      |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Ball-by-ball feed over WebSocket, gap-free reconnect replay with `since`    | Done, tested                                                                                                                |
+| Scoreboard, run rate, demo match that loops forever                         | Done, tested                                                                                                                |
+| Sign up, log in, admin role from environment                                | Done, tested                                                                                                                |
+| Over predictions, scoring (10 / 3 / 0), live leaderboard                    | Done, tested                                                                                                                |
+| Live chat, rate limit, AI moderation that fails closed                      | Done, tested with a stub model                                                                                              |
+| AI commentary and innings summaries, grounded in stored facts               | Done, tested with a stub model                                                                                              |
+| Ask the match (text and browser voice input), answers only from facts       | Done, tested with a stub model                                                                                              |
+| Mobile-first client, installable PWA, offline last scorecard, wicket alerts | Done; Web Push alerts with the app closed when `VAPID_*` is set (delivery not verified, see below), in-app alerts otherwise |
+| G1: hub scaled across 2 instances with Redis pub/sub                        | Done; proven with a Redis-protocol test server, see below                                                                   |
+| Deploy on Render free tier with uptime ping                                 | Config written; you create the service (see Deploy)                                                                         |
 
 ### Commentary budget
 
@@ -139,4 +142,7 @@ Model output is never trusted: see [ARCHITECTURE.md](ARCHITECTURE.md#how-the-ai-
 The development sandbox could not reach Supabase or Groq and had no real Redis or browser. Tests
 use an in-process Postgres (PGlite), a stub model and a small Redis-protocol test server. Not yet
 run against the real services: Supabase connection and the advisory lock, live Groq calls,
-real Redis, the Render deployment, and a browser session of the UI.
+real Redis, the Render deployment, and a browser session of the UI. Web Push is tested with a fake
+sender and a mocked `pushManager`; real delivery through browser push services was not verified
+from the sandbox. Web Push needs HTTPS (Render provides it) and, on iOS, an
+installed PWA.

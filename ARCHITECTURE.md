@@ -149,7 +149,7 @@ this limit is accepted.
 | Template fallbacks                                  | The feed never waits on the model and never goes blank.                | On the free tier most balls get template lines (see the budget in the README).                |
 | In-memory rate limits and model budgets             | No extra service.                                                      | Limits and quotas are per instance (see above).                                               |
 | Client is part of the server deploy                 | One free service, one origin, no CORS.                                 | Static files are served by Node, not a CDN.                                                   |
-| Wicket alerts via Notification API, not Web Push    | No push service or key storage on the free tier.                       | Alerts only fire while the app is open.                                                       |
+| Optional Web Push for wicket alerts                 | Browser push services are free; only a VAPID key pair is needed.       | Without `VAPID_*` alerts fire only while the app is open. Subscriptions live in Postgres.     |
 | Simulated match                                     | Always live for reviewers, repeatable tests.                           | Not real match data.                                                                          |
 
 ## What breaks first at 100,000 fans
