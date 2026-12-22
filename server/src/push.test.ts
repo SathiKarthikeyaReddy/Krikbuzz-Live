@@ -4,7 +4,7 @@ import { createTestContext, type TestContext } from './testing/context.js';
 
 const vapid = { publicKey: 'test-public-key', privateKey: 'private', subject: 'mailto:a@b.co' };
 const subscription = {
-  endpoint: 'https://push.test/endpoint-1',
+  endpoint: 'https://fcm.googleapis.com/fcm/send/endpoint-1',
   keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
 };
 
@@ -37,10 +37,32 @@ describe('push routes with keys configured', () => {
     ]);
   });
 
+  it('accepts the endpoints of the major browser push services', async () => {
+    for (const endpoint of [
+      'https://updates.push.services.mozilla.com/wpush/v2/abc',
+      'https://web.push.apple.com/abc',
+      'https://wns2-par02p.notify.windows.com/w/?token=abc',
+    ]) {
+      expect(
+        (
+          await api()
+            .post('/api/push/subscribe')
+            .send({ ...subscription, endpoint })
+        ).status,
+      ).toBe(201);
+    }
+  });
+
   it('rejects bad input and unknown matches', async () => {
     const bad = [
       { ...subscription, endpoint: 'http://push.test/insecure' },
       { ...subscription, endpoint: 'not a url' },
+      { ...subscription, endpoint: 'https://169.254.169.254/latest/meta-data' },
+      { ...subscription, endpoint: 'https://localhost/x' },
+      { ...subscription, endpoint: 'https://fcm.googleapis.com.evil.test/x' },
+      { ...subscription, endpoint: 'https://evil.test/?h=fcm.googleapis.com' },
+      { ...subscription, endpoint: 'https://fcm.googleapis.com:8443/x' },
+      { ...subscription, endpoint: 'https://user:pw@fcm.googleapis.com/x' },
       { endpoint: subscription.endpoint },
       { ...subscription, keys: { p256dh: '', auth: 'a' } },
     ];

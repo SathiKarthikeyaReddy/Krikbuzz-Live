@@ -22,12 +22,14 @@ The reducer drops any seq it has already seen, so replayed and live frames never
 one visit, reloading offline shows the last scorecard and feed. The service worker is registered in
 production builds only.
 
-## Wicket notifications: limitation
+## Wicket notifications
 
-Alerts use the Notification API through the service worker, and fire only when a wicket arrives over
-the open socket while the tab is in the background. They work while the page or installed app is
-still running. They do not wake a closed app: that needs server-sent Web Push (VAPID keys and a
-store of push subscriptions), which this project does not implement.
+When the server has `VAPID_*` keys, turning alerts on subscribes the browser to Web Push for the
+current match, so wicket alerts arrive even when the app is closed (the service worker shows them
+unless the app is on screen). Without server keys, or when subscribing fails, alerts use the
+Notification API through the service worker and fire only when a wicket arrives over the open
+socket while the tab is in the background. The server accepts only subscriptions from the push
+services of Chrome, Firefox, Safari and Edge.
 
 ## Voice
 

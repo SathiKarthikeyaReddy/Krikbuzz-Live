@@ -9,8 +9,29 @@ const PUSH_LIMIT = 20;
 const PUSH_WINDOW_MS = 60_000;
 const DEMO_MATCH_ID = 'demo';
 
+/**
+ * Hosts of the push services that browsers use. The server POSTs to a subscription's endpoint, so
+ * accepting any https URL would let an anonymous caller aim those requests at internal services.
+ */
+const PUSH_HOST_SUFFIXES = [
+  'fcm.googleapis.com', // Chrome, Edge, Opera, Brave
+  'push.services.mozilla.com', // Firefox
+  'push.apple.com', // Safari
+  'notify.windows.com', // legacy Edge
+];
+
+export function isPushServiceUrl(value: string): boolean {
+  const url = URL.parse(value);
+  if (!url || url.protocol !== 'https:' || url.port !== '' || url.username || url.password)
+    return false;
+  return PUSH_HOST_SUFFIXES.some((s) => url.hostname === s || url.hostname.endsWith(`.${s}`));
+}
+
 const subscribeSchema = z.object({
-  endpoint: z.url({ protocol: /^https$/ }).max(2048),
+  endpoint: z
+    .url({ protocol: /^https$/ })
+    .max(2048)
+    .refine(isPushServiceUrl, 'must be a browser push service address'),
   keys: z.object({ p256dh: z.string().min(1).max(256), auth: z.string().min(1).max(256) }),
   matchId: z.string().min(1).max(64).default(DEMO_MATCH_ID),
 });

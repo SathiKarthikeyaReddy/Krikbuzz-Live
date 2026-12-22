@@ -138,7 +138,11 @@ The model is never asked to know cricket. It is given a facts JSON computed from
   `TRUST_PROXY` hop count; a wrong value lets clients spoof their address or share one bucket.
 - **Sign-in is throttled.** Signup and login allow 30 attempts a minute per client address, since
   each runs scrypt. Login hashes a dummy value for unknown emails so timing does not reveal whether
-  an account exists. The app trusts one proxy hop (`trust proxy 1`) to read the client address.
+  an account exists. The client address comes from `X-Forwarded-For` through `TRUST_PROXY` proxy hops (default 1).
+- **Push subscriptions are restricted to browser push hosts.** The server POSTs to each stored
+  endpoint, and `/api/push/subscribe` needs no login, so it accepts only https URLs on the Google,
+  Mozilla, Apple and Windows push services. Any other host would be a request-forgery route into
+  internal addresses.
 
 The check catches invented numbers, not every false sentence: a sentence that attaches a real
 number to the wrong player can pass. Facts are kept small and explicit to make that unlikely, and
